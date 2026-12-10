@@ -5,6 +5,7 @@ import {
   FileSpreadsheet,
   Home,
   LayoutDashboard,
+  LineChart,
   LogOut,
   Menu,
   Package,
@@ -23,6 +24,7 @@ import { cn } from '@/shared/utils/cn';
 const NAV_ITEMS = [
   { to: '/inicio', label: 'Visão geral', icon: Home },
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { to: '/analise-estatistica', label: 'Análise estatística', icon: LineChart },
   { to: '/produtos', label: 'Produtos', icon: Package },
   { to: '/categorias', label: 'Categorias', icon: Tags },
   { to: '/estoque', label: 'Estoque', icon: Boxes },

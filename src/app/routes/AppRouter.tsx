@@ -4,6 +4,7 @@ import {
   OnboardingRoute,
   PublicOnlyRoute,
 } from '@/app/routes/RouteGuards';
+import { AnalyticsPage } from '@/modules/analytics/view/AnalyticsPage';
 import { ForgotPasswordPage } from '@/modules/auth/view/ForgotPasswordPage';
 import { LoginPage } from '@/modules/auth/view/LoginPage';
 import { ResetPasswordPage } from '@/modules/auth/view/ResetPasswordPage';
@@ -45,6 +46,7 @@ export function AppRouter() {
         <Route element={<AppShellLayout />}>
           <Route path="/inicio" element={<EstablishmentOverviewPage />} />
           <Route path="/dashboard" element={<DashboardPage />} />
+          <Route path="/analise-estatistica" element={<AnalyticsPage />} />
           <Route path="/produtos" element={<ProductsPage />} />
           <Route path="/categorias" element={<CategoriesPage />} />
           <Route path="/estoque" element={<InventoryPage />} />

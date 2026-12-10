@@ -3,6 +3,10 @@ import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { ESTABLISHMENT_CONTEXT_QUERY_KEY, useAuthContext } from '@/app/providers/AuthContext';
 import { useAppServices } from '@/app/providers/ServiceContainerContext';
+import {
+  ANALYTICS_ANALYSIS_QUERY_KEY,
+  ANALYTICS_FILTER_OPTIONS_QUERY_KEY,
+} from '@/modules/analytics/controller/useAnalyticsController';
 import { DASHBOARD_SALES_QUERY_KEY } from '@/modules/dashboard/controller/useDashboardController';
 import type {
   AtualizarEstabelecimentoInput,
@@ -41,6 +45,12 @@ export function useEstablishmentController() {
       }),
       queryClient.invalidateQueries({
         queryKey: [DASHBOARD_SALES_QUERY_KEY, user?.id ?? null],
+      }),
+      queryClient.invalidateQueries({
+        queryKey: [ANALYTICS_FILTER_OPTIONS_QUERY_KEY, user?.id ?? null],
+      }),
+      queryClient.invalidateQueries({
+        queryKey: [ANALYTICS_ANALYSIS_QUERY_KEY, user?.id ?? null],
       }),
     ]);
   };

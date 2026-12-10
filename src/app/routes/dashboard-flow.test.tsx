@@ -5,6 +5,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { AppProviders } from '@/app/providers/AppProviders';
 import type { AppServices } from '@/app/providers/ServiceContainerContext';
 import { AppRouter } from '@/app/routes/AppRouter';
+import type { IAnalyticsRepository } from '@/modules/analytics/service/analytics.repository';
+import { AnalyticsService } from '@/modules/analytics/service/analytics.service';
 import type { AuthSessionState, AuthUser, SignUpOutcome } from '@/modules/auth/model/auth.types';
 import type {
   AuthStateChangeCallback,
@@ -387,6 +389,13 @@ class DashboardHarness {
       },
     };
 
+    const analyticsRepo: IAnalyticsRepository = {
+      obterOpcoesFiltro: async () => ({ categorias: [], produtos: [] }),
+      obterBaseAnalise: async () => {
+        throw new Error('Not used');
+      },
+    };
+
     return {
       authService: new AuthService(authRepo),
       establishmentService: new EstablishmentService(estRepo),
@@ -395,6 +404,7 @@ class DashboardHarness {
       salesService: new SalesService(salesRepo, invRepo),
       importExportService: new ImportExportService(importExportRepo, prodRepo, invRepo),
       dashboardService: new DashboardService(dashboardRepo),
+      analyticsService: new AnalyticsService(analyticsRepo),
     };
   }
 }

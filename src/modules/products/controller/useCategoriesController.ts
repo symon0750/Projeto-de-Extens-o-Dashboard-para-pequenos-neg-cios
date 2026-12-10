@@ -2,6 +2,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { useAuthContext } from '@/app/providers/AuthContext';
 import { useAppServices } from '@/app/providers/ServiceContainerContext';
+import {
+  ANALYTICS_ANALYSIS_QUERY_KEY,
+  ANALYTICS_FILTER_OPTIONS_QUERY_KEY,
+} from '@/modules/analytics/controller/useAnalyticsController';
 import { DASHBOARD_SALES_QUERY_KEY } from '@/modules/dashboard/controller/useDashboardController';
 import type { FiltroCategorias } from '@/modules/products/model/product.types';
 import { isAppError } from '@/shared/types/errors';
@@ -34,6 +38,8 @@ export function useCategoriesController(filtro: FiltroCategorias = {}) {
       queryClient.invalidateQueries({ queryKey: [CATEGORIES_QUERY_KEY, userId] }),
       queryClient.invalidateQueries({ queryKey: [PRODUCTS_QUERY_KEY, userId] }),
       queryClient.invalidateQueries({ queryKey: [DASHBOARD_SALES_QUERY_KEY, userId] }),
+      queryClient.invalidateQueries({ queryKey: [ANALYTICS_FILTER_OPTIONS_QUERY_KEY, userId] }),
+      queryClient.invalidateQueries({ queryKey: [ANALYTICS_ANALYSIS_QUERY_KEY, userId] }),
     ]);
   };
 

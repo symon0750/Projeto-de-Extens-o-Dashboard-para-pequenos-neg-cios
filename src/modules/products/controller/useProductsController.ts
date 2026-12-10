@@ -3,6 +3,10 @@ import { toast } from 'sonner';
 import { useAuthContext } from '@/app/providers/AuthContext';
 import { useAppServices } from '@/app/providers/ServiceContainerContext';
 import {
+  ANALYTICS_ANALYSIS_QUERY_KEY,
+  ANALYTICS_FILTER_OPTIONS_QUERY_KEY,
+} from '@/modules/analytics/controller/useAnalyticsController';
+import {
   DASHBOARD_SALES_QUERY_KEY,
   DASHBOARD_STOCK_QUERY_KEY,
 } from '@/modules/dashboard/controller/useDashboardController';
@@ -57,6 +61,8 @@ export function useProductsController(filtro: FiltroProdutos = {}) {
       queryClient.invalidateQueries({ queryKey: [CATEGORIES_QUERY_KEY, userId] }),
       queryClient.invalidateQueries({ queryKey: [DASHBOARD_STOCK_QUERY_KEY, userId] }),
       queryClient.invalidateQueries({ queryKey: [DASHBOARD_SALES_QUERY_KEY, userId] }),
+      queryClient.invalidateQueries({ queryKey: [ANALYTICS_FILTER_OPTIONS_QUERY_KEY, userId] }),
+      queryClient.invalidateQueries({ queryKey: [ANALYTICS_ANALYSIS_QUERY_KEY, userId] }),
     ]);
   };
 

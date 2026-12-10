@@ -2414,26 +2414,33 @@ Não criar tabelas persistentes para médias, histogramas ou resultados derivado
 
 ### Critérios de aceitação
 
-- [ ] O comerciante consegue selecionar um, vários ou todos os produtos e filtrar por categoria e datas.
-- [ ] O comerciante consegue escolher quantidade vendida, faturamento ou preço efetivo praticado, conforme compatibilidade da técnica.
-- [ ] O agrupamento diário, semanal e mensal respeita o calendário e o fuso `America/Fortaleza`.
-- [ ] As medidas média, mediana, moda, mínimo, máximo e amplitude são calculadas corretamente e testadas com conjuntos conhecidos.
-- [ ] Variância e desvio padrão usam fórmula populacional e são testados.
-- [ ] Quartis seguem o método R-7 e são testados com conjuntos de referência.
-- [ ] Coeficiente de variação não é calculado quando a média é zero ou a razão não faz sentido.
-- [ ] Modas múltiplas e ausência de moda única são tratadas corretamente.
-- [ ] Histogramas e box plots aparecem apenas quando aplicáveis e apresentam unidades e escalas compreensíveis.
-- [ ] Quantidades de produtos com unidades diferentes nunca são somadas como uma única quantidade.
-- [ ] Faturamento pode ser agregado monetariamente, enquanto preço efetivo permanece segmentado por produto/unidade compatível.
-- [ ] Preço efetivo considera descontos e usa a fórmula definida para observações por período.
-- [ ] Períodos sem venda só recebem zero quando a cobertura estiver confirmada; dias não operacionais e dados ausentes são tratados separadamente.
-- [ ] Resultados apresentam `n`, período, variável, unidade, agrupamento e filtros utilizados.
-- [ ] Padrões por dia da semana/mês são apresentados descritivamente, sem alegar sazonalidade anual comprovada.
-- [ ] Pearson, Spearman, qui-quadrado, assimetria, curtose e modelos probabilísticos não são oferecidos como funcionalidades implementadas no MVP.
-- [ ] A interface explica limitações de dados e resultados sem sugerir causalidade ou previsão.
-- [ ] Cálculos ficam em Services testáveis; a View não acessa banco nem executa fórmulas de domínio.
-- [ ] RLS impede misturar dados de estabelecimentos diferentes.
-- [ ] Testes cobrem filtros, unidades, cancelamentos, cobertura incompleta, dias zero, agregação diária/semanal/mensal, medidas, quartis, variância, moda e casos de dados insuficientes.
+- [x] O comerciante consegue selecionar um, vários ou todos os produtos e filtrar por categoria e datas.
+- [x] O comerciante consegue escolher quantidade vendida, faturamento ou preço efetivo praticado, conforme compatibilidade da técnica.
+- [x] O agrupamento diário, semanal e mensal respeita o calendário e o fuso `America/Fortaleza`.
+- [x] As medidas média, mediana, moda, mínimo, máximo e amplitude são calculadas corretamente e testadas com conjuntos conhecidos.
+- [x] Variância e desvio padrão usam fórmula populacional e são testados.
+- [x] Quartis seguem o método R-7 e são testados com conjuntos de referência.
+- [x] Coeficiente de variação não é calculado quando a média é zero ou a razão não faz sentido.
+- [x] Modas múltiplas e ausência de moda única são tratadas corretamente.
+- [x] Histogramas e box plots aparecem apenas quando aplicáveis e apresentam unidades e escalas compreensíveis.
+- [x] Quantidades de produtos com unidades diferentes nunca são somadas como uma única quantidade.
+- [x] Faturamento pode ser agregado monetariamente, enquanto preço efetivo permanece segmentado por produto/unidade compatível.
+- [x] Preço efetivo considera descontos e usa a fórmula definida para observações por período.
+- [x] Períodos sem venda só recebem zero quando a cobertura estiver confirmada; dias não operacionais e dados ausentes são tratados separadamente.
+- [x] Resultados apresentam `n`, período, variável, unidade, agrupamento e filtros utilizados.
+- [x] Padrões por dia da semana/mês são apresentados descritivamente, sem alegar sazonalidade anual comprovada.
+- [x] Pearson, Spearman, qui-quadrado, assimetria, curtose e modelos probabilísticos não são oferecidos como funcionalidades implementadas no MVP.
+- [x] A interface explica limitações de dados e resultados sem sugerir causalidade ou previsão.
+- [x] Cálculos ficam em Services testáveis; a View não acessa banco nem executa fórmulas de domínio.
+- [x] RLS impede misturar dados de estabelecimentos diferentes.
+- [x] Testes cobrem filtros, unidades, cancelamentos, cobertura incompleta, dias zero, agregação diária/semanal/mensal, medidas, quartis, variância, moda e casos de dados insuficientes.
+
+### Estado real da implementação — MOD-006
+
+- **Migration versionada:** `supabase/migrations/202612100007_mod006_analise_estatistica.sql` (RPCs `SECURITY INVOKER` somente leitura `obter_opcoes_filtro_analise()` e `obter_base_analise_estatistica(DATE, DATE, UUID, BOOLEAN, UUID[])`, sem tabelas persistidas de resultados derivados, com isolamento via `meu_estabelecimento_id()` + RLS, filtro temporal no fuso `America/Fortaleza`, apuração exclusiva de vendas `COMPLETED` com contagem explícita de canceladas excluídas, inclusão de produtos inativos com histórico e avaliação diária de cobertura combinando `dia_funcionamento`, `cobertura_vendas_manuais_desde` e `lote_importacao` confirmado).
+- **Camadas do módulo (`src/modules/analytics/`):** `model/analytics.types.ts` (filtros Zod, presets de período em `America/Fortaleza`, explicações normativas `EXPLICACOES_ESTATISTICAS` para UC-011 e formatadores), `service/analytics.repository.ts`, `service/analytics-statistics.service.ts` (`simple-statistics` com variância/desvio padrão populacionais, quartis R-7, CV `(σ / μ) × 100` protegido para `n < 2` ou `μ ≤ 0`, moda exata única/múltipla/inexistente, histograma Sturges e box plot com extremos reais sem remoção automática de atípicos), `service/analytics-series.service.ts` (agrupamento `DAY`/`WEEK`/`MONTH`, zeros apenas em dias operacionais cobertos, exclusão de buckets parciais em `WEEK`/`MONTH` quando há buckets completos, segmentação por unidade incompatível, preço efetivo ponderado por quantidade e padrões descritivos por dia da semana e mês com contagem de ciclos anuais completos), `service/analytics.service.ts`, `controller/useAnalyticsController.ts` (TanStack Query + invalidação cruzada nos controllers de MOD-000 a MOD-004), `view/AnalyticsCharts.tsx` (Apache ECharts SVG), `view/StatExplanationDialog.tsx` e `view/AnalyticsPage.tsx` (rota `/analise-estatistica`), além de `src/infrastructure/repositories/supabase-analytics.repository.ts`.
+- **Integração na plataforma:** rota `/analise-estatistica` adicionada em `AppRouter.tsx`, item `Análise estatística` na barra lateral de `AppShellLayout.tsx` e atualização de disponibilidade do `MOD-006 · Análise estatística e temporal` em `EstablishmentOverviewPage.tsx`.
+- **Testes automatizados:** testes reais PostgreSQL/PGlite (`supabase/tests/rls_mod006.test.ts`), testes unitários de fórmulas estatísticas e preparação de séries (`src/modules/analytics/service/analytics-statistics.service.test.ts`, `src/modules/analytics/service/analytics-series.service.test.ts`) e testes integrados de UI/rotas (`src/app/routes/analytics-flow.test.tsx`).
 
 ### Prompt de implementação — MOD-006
 

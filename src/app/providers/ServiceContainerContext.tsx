@@ -1,4 +1,5 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
+import { SupabaseAnalyticsRepository } from '@/infrastructure/repositories/supabase-analytics.repository';
 import { SupabaseAuthRepository } from '@/infrastructure/repositories/supabase-auth.repository';
 import { SupabaseDashboardRepository } from '@/infrastructure/repositories/supabase-dashboard.repository';
 import { SupabaseEstablishmentRepository } from '@/infrastructure/repositories/supabase-establishment.repository';
@@ -7,6 +8,7 @@ import { SupabaseInventoryRepository } from '@/infrastructure/repositories/supab
 import { SupabaseProductRepository } from '@/infrastructure/repositories/supabase-product.repository';
 import { SupabaseSalesRepository } from '@/infrastructure/repositories/supabase-sales.repository';
 import { getSupabaseClient } from '@/infrastructure/supabase/client';
+import { AnalyticsService } from '@/modules/analytics/service/analytics.service';
 import { AuthService } from '@/modules/auth/service/auth.service';
 import { DashboardService } from '@/modules/dashboard/service/dashboard.service';
 import { EstablishmentService } from '@/modules/establishment/service/establishment.service';
@@ -23,6 +25,7 @@ export interface AppServices {
   salesService: SalesService;
   importExportService: ImportExportService;
   dashboardService: DashboardService;
+  analyticsService: AnalyticsService;
 }
 
 const ServiceContainerContext = createContext<AppServices | null>(null);
@@ -46,6 +49,7 @@ export function ServiceContainerProvider({ children, services }: ServiceContaine
     const salesRepository = new SupabaseSalesRepository(supabase);
     const importExportRepository = new SupabaseImportExportRepository(supabase);
     const dashboardRepository = new SupabaseDashboardRepository(supabase);
+    const analyticsRepository = new SupabaseAnalyticsRepository(supabase);
 
     return {
       authService: new AuthService(authRepository),
@@ -59,6 +63,7 @@ export function ServiceContainerProvider({ children, services }: ServiceContaine
         inventoryRepository,
       ),
       dashboardService: new DashboardService(dashboardRepository),
+      analyticsService: new AnalyticsService(analyticsRepository),
     };
   }, [services]);
 

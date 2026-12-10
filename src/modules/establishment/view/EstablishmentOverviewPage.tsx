@@ -12,10 +12,7 @@ import {
 } from '@/shared/components/ui/card';
 import { formatarDataBR, formatarDataHoraBR } from '@/shared/utils/date';
 
-const MODULOS_PLANEJADOS = [
-  { codigo: 'MOD-006', nome: 'Análise estatística' },
-  { codigo: 'MOD-007', nome: 'Relatórios' },
-] as const;
+const MODULOS_PLANEJADOS = [{ codigo: 'MOD-007', nome: 'Relatórios' }] as const;
 
 export function EstablishmentOverviewPage() {
   const { establishmentContext, establishment } = useEstablishmentController();
@@ -210,6 +207,21 @@ export function EstablishmentOverviewPage() {
                   className="font-medium text-foreground hover:text-primary hover:underline"
                 >
                   MOD-005 · Dashboard geral
+                </Link>
+              </div>
+              <span className="text-xs font-medium text-emerald-700 whitespace-nowrap">
+                Disponível
+              </span>
+            </div>
+
+            <div className="flex items-center justify-between gap-4 py-3 text-sm">
+              <div className="flex items-center gap-2.5">
+                <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" aria-hidden="true" />
+                <Link
+                  to="/analise-estatistica"
+                  className="font-medium text-foreground hover:text-primary hover:underline"
+                >
+                  MOD-006 · Análise estatística e temporal
                 </Link>
               </div>
               <span className="text-xs font-medium text-emerald-700 whitespace-nowrap">

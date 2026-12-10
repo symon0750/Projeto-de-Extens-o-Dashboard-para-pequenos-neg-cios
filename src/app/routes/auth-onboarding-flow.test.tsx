@@ -4,6 +4,8 @@ import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { AppProviders } from '@/app/providers/AppProviders';
 import { AppRouter } from '@/app/routes/AppRouter';
+import type { IAnalyticsRepository } from '@/modules/analytics/service/analytics.repository';
+import { AnalyticsService } from '@/modules/analytics/service/analytics.service';
 import type { AuthSessionState, AuthUser, SignUpOutcome } from '@/modules/auth/model/auth.types';
 import type {
   AuthStateChangeCallback,
@@ -238,6 +240,12 @@ function renderWithRouter(harness: InMemoryHarness, initialPath: string) {
       throw new Error('Not used');
     },
   };
+  const emptyAnalyticsRepo: IAnalyticsRepository = {
+    obterOpcoesFiltro: async () => ({ categorias: [], produtos: [] }),
+    obterBaseAnalise: async () => {
+      throw new Error('Not used');
+    },
+  };
   const services = {
     authService: new AuthService(harness.createAuthRepository()),
     establishmentService: new EstablishmentService(harness.createEstablishmentRepository()),
@@ -250,6 +258,7 @@ function renderWithRouter(harness: InMemoryHarness, initialPath: string) {
       inventoryRepo,
     ),
     dashboardService: new DashboardService(emptyDashboardRepo),
+    analyticsService: new AnalyticsService(emptyAnalyticsRepo),
   };
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
