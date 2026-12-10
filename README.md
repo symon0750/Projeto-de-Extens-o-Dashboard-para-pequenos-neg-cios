@@ -1238,20 +1238,57 @@ O módulo não deverá criar um segundo diagrama geral. Se a implementação exi
 
 ### Critérios de aceitação
 
-- [ ] O projeto instala dependências por `npm ci` e inicia em ambiente local seguindo as instruções do README.
-- [ ] `npm run build`, lint e testes configurados são executados sem erros.
-- [ ] O comerciante consegue criar conta, tratar o estado de confirmação de e-mail, autenticar-se e encerrar a sessão.
-- [ ] O comerciante consegue solicitar recuperação de senha e concluir a redefinição pelo fluxo do Supabase Auth.
-- [ ] Um novo usuário consegue criar um único estabelecimento associado à própria identidade.
-- [ ] Se a criação do estabelecimento falhar após a criação da conta, o usuário consegue retomar o onboarding sem duplicar a conta ou o estabelecimento.
-- [ ] Rotas protegidas não são acessíveis sem sessão válida e com onboarding pendente.
-- [ ] O comerciante consegue consultar e atualizar os dados básicos do estabelecimento.
-- [ ] O comerciante consegue configurar dias de funcionamento com vigência e informar a data de cobertura manual.
-- [ ] Alterações na programação preservam períodos anteriores.
-- [ ] As políticas RLS impedem que um usuário consulte ou altere registros pertencentes a outro estabelecimento.
-- [ ] O repositório não contém segredos, chaves privadas ou credenciais reais.
-- [ ] `.env.example` documenta as variáveis públicas necessárias, sem valores secretos.
-- [ ] Não existem telas ou operações simuladas de produtos, estoque, vendas ou dashboard.
+- [x] O projeto instala dependências por `npm ci` e inicia em ambiente local seguindo as instruções do README.
+- [x] `npm run build`, lint e testes configurados são executados sem erros.
+- [x] O comerciante consegue criar conta, tratar o estado de confirmação de e-mail, autenticar-se e encerrar a sessão. *(Fluxos implementados com Supabase Auth e cobertos por testes unitários/integração; validação contra projeto Supabase Cloud ativo depende da configuração de projeto e variáveis).*
+- [x] O comerciante consegue solicitar recuperação de senha e concluir a redefinição pelo fluxo do Supabase Auth.
+- [x] Um novo usuário consegue criar um único estabelecimento associado à própria identidade.
+- [x] Se a criação do estabelecimento falhar após a criação da conta, o usuário consegue retomar o onboarding sem duplicar a conta ou o estabelecimento.
+- [x] Rotas protegidas não são acessíveis sem sessão válida e com onboarding pendente.
+- [x] O comerciante consegue consultar e atualizar os dados básicos do estabelecimento.
+- [x] O comerciante consegue configurar dias de funcionamento com vigência e informar a data de cobertura manual.
+- [x] Alterações na programação preservam períodos anteriores.
+- [x] As políticas RLS impedem que um usuário consulte ou altere registros pertencentes a outro estabelecimento. *(Validado diretamente em PostgreSQL/PGlite com dois usuários e estabelecimentos distintos em `supabase/tests/rls_mod000.test.ts`).*
+- [x] O repositório não contém segredos, chaves privadas ou credenciais reais.
+- [x] `.env.example` documenta as variáveis públicas necessárias, sem valores secretos.
+- [x] Não existem telas ou operações simuladas de produtos, estoque, vendas ou dashboard.
+
+### 9.8. Configuração local e registro de implementação do MOD-000
+
+#### Variáveis de ambiente necessárias
+
+Crie um arquivo `.env.local` na raiz (não versionado) baseado em `.env.example`, informando apenas a URL e a chave pública (`anon` / `publishable`) do projeto Supabase:
+
+```env
+VITE_SUPABASE_URL="https://seu-projeto.supabase.co"
+VITE_SUPABASE_ANON_KEY="sua-chave-publica-anon-ou-publishable"
+```
+
+#### Aplicação da migração SQL no Supabase
+
+1. No painel do Supabase Cloud (SQL Editor) ou via Supabase CLI (`supabase db push`), aplique a migração versionada:
+   - `supabase/migrations/202612100001_mod000_fundacao_estabelecimento.sql`
+2. No painel **Authentication -> URL Configuration** do Supabase, cadastre as URLs de redirecionamento permitidas para confirmação de e-mail e recuperação de senha:
+   - `http://localhost:3000/entrar`
+   - `http://localhost:3000/redefinir-senha`
+   - (e os respectivos domínios de produção quando publicados no Cloud Run).
+
+#### Execução local e verificação
+
+```bash
+npm ci
+npm run dev
+npm run lint
+npm test
+npm run test:e2e
+npm run build
+```
+
+#### Contratos disponibilizados aos próximos módulos
+
+- **Contexto autenticado:** `useAuthContext()` (`src/app/providers/AuthContext.tsx`) e `EstablishmentService` (`src/modules/establishment/service/establishment.service.ts`) para obter o estabelecimento ativo do usuário autenticado sem confiar em `estabelecimento_id` enviado pela interface.
+- **Banco e RLS:** função SQL `public.meu_estabelecimento_id()` e políticas RLS baseadas em `owner_user_id = auth.uid()`.
+- **Nota de ambiente:** o build e os testes foram validados em Node.js `22.23.5` (ambiente local do contêiner), mantendo compatibilidade com a meta Node.js `26.x LTS` prevista em DP-012.
 
 ### Prompt de implementação — MOD-000
 

@@ -1,8 +1,21 @@
-/**
- * @license
- * SPDX-License-Identifier: Apache-2.0
- */
+import { BrowserRouter } from 'react-router';
+import { validatePublicEnv } from '@/app/config/env';
+import { AppProviders } from '@/app/providers/AppProviders';
+import { AppRouter } from '@/app/routes/AppRouter';
+import { ConfigErrorScreen } from '@/shared/components/ConfigErrorScreen';
 
 export default function App() {
-  return <div></div>;
+  const envCheck = validatePublicEnv();
+
+  if (!envCheck.ok) {
+    return <ConfigErrorScreen errors={envCheck.errors} />;
+  }
+
+  return (
+    <BrowserRouter>
+      <AppProviders>
+        <AppRouter />
+      </AppProviders>
+    </BrowserRouter>
+  );
 }

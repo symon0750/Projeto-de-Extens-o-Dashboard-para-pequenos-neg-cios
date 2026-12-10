@@ -1,0 +1,47 @@
+import { createContext, useContext, useMemo, type ReactNode } from 'react';
+import { SupabaseAuthRepository } from '@/infrastructure/repositories/supabase-auth.repository';
+import { SupabaseEstablishmentRepository } from '@/infrastructure/repositories/supabase-establishment.repository';
+import { getSupabaseClient } from '@/infrastructure/supabase/client';
+import { AuthService } from '@/modules/auth/service/auth.service';
+import { EstablishmentService } from '@/modules/establishment/service/establishment.service';
+
+export interface AppServices {
+  authService: AuthService;
+  establishmentService: EstablishmentService;
+}
+
+const ServiceContainerContext = createContext<AppServices | null>(null);
+
+export interface ServiceContainerProviderProps {
+  children: ReactNode;
+  services?: AppServices;
+}
+
+export function ServiceContainerProvider({ children, services }: ServiceContainerProviderProps) {
+  const value = useMemo<AppServices>(() => {
+    if (services) {
+      return services;
+    }
+
+    const supabase = getSupabaseClient();
+    const authRepository = new SupabaseAuthRepository(supabase);
+    const establishmentRepository = new SupabaseEstablishmentRepository(supabase);
+
+    return {
+      authService: new AuthService(authRepository),
+      establishmentService: new EstablishmentService(establishmentRepository),
+    };
+  }, [services]);
+
+  return (
+    <ServiceContainerContext.Provider value={value}>{children}</ServiceContainerContext.Provider>
+  );
+}
+
+export function useAppServices(): AppServices {
+  const ctx = useContext(ServiceContainerContext);
+  if (!ctx) {
+    throw new Error('useAppServices deve ser utilizado dentro de ServiceContainerProvider.');
+  }
+  return ctx;
+}

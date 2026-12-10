@@ -1,6 +1,6 @@
 {
-  "name": "",
-  "description": "",
+  "name": "Plataforma de Análise de Dados para Pequenos Negócios",
+  "description": "Plataforma web de análise de dados comerciais para pequenos comerciantes e varejistas.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

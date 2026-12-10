@@ -1,0 +1,29 @@
+export type AppErrorCode =
+  | 'INVALID_CREDENTIALS'
+  | 'EMAIL_NOT_CONFIRMED'
+  | 'EMAIL_ALREADY_REGISTERED'
+  | 'WEAK_PASSWORD'
+  | 'RATE_LIMITED'
+  | 'NETWORK_ERROR'
+  | 'UNAUTHENTICATED'
+  | 'ESTABLISHMENT_NOT_FOUND'
+  | 'VALIDATION_ERROR'
+  | 'SCHEDULE_CONFLICT'
+  | 'CONFIG_ERROR'
+  | 'UNKNOWN_ERROR';
+
+export class AppError extends Error {
+  public readonly code: AppErrorCode;
+  public readonly causeError?: unknown;
+
+  constructor(code: AppErrorCode, message: string, causeError?: unknown) {
+    super(message);
+    this.name = 'AppError';
+    this.code = code;
+    this.causeError = causeError;
+  }
+}
+
+export function isAppError(error: unknown): error is AppError {
+  return error instanceof AppError;
+}
