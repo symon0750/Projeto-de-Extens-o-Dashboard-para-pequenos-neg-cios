@@ -21,6 +21,8 @@ import type {
   SalvarFuncionamentoPayload,
 } from '@/modules/establishment/service/establishment.repository';
 import { EstablishmentService } from '@/modules/establishment/service/establishment.service';
+import type { IInventoryRepository } from '@/modules/inventory/service/inventory.repository';
+import { InventoryService } from '@/modules/inventory/service/inventory.service';
 import type { IProductRepository } from '@/modules/products/service/product.repository';
 import { ProductService } from '@/modules/products/service/product.service';
 
@@ -171,11 +173,30 @@ function createEmptyProductRepository(): IProductRepository {
   };
 }
 
+function createEmptyInventoryRepository(): IInventoryRepository {
+  return {
+    listarSaldos: async () => [],
+    listarMovimentacoes: async () => [],
+    registrarMovimentacaoManual: async () => {
+      throw new Error('Not used');
+    },
+    verificarDisponibilidadeParaVenda: async (produtoId) => ({
+      disponivel: false,
+      produtoId,
+      ativo: false,
+      unidadeMedida: 'un',
+      estoqueAtual: 0,
+      motivo: 'Not used',
+    }),
+  };
+}
+
 function renderWithRouter(harness: InMemoryHarness, initialPath: string) {
   const services = {
     authService: new AuthService(harness.createAuthRepository()),
     establishmentService: new EstablishmentService(harness.createEstablishmentRepository()),
     productService: new ProductService(createEmptyProductRepository()),
+    inventoryService: new InventoryService(createEmptyInventoryRepository()),
   };
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },

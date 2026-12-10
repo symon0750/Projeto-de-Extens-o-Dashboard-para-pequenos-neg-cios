@@ -59,3 +59,35 @@ export function formatarDataHoraBR(timestampISO: string | null | undefined): str
     timeStyle: 'short',
   }).format(date);
 }
+
+/**
+ * Retorna data/hora atual no fuso America/Fortaleza para uso em <input type="datetime-local"> (YYYY-MM-DDTHH:mm).
+ */
+export function obterDataHoraLocalFortalezaInput(agora: Date = new Date()): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: FUSO_HORARIO_MVP,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).formatToParts(agora);
+
+  const get = (type: string, fallback: string) =>
+    parts.find((p) => p.type === type)?.value ?? fallback;
+  const hour = get('hour', '00') === '24' ? '00' : get('hour', '00');
+  return `${get('year', '1970')}-${get('month', '01')}-${get('day', '01')}T${hour}:${get('minute', '00')}`;
+}
+
+/**
+ * Converte valor de <input type="datetime-local"> assumindo fuso America/Fortaleza (-03:00).
+ */
+export function converterLocalFortalezaParaISO(localDateTime: string): string {
+  const trimmed = localDateTime.trim();
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(trimmed)) {
+    const withSeconds = trimmed.length === 16 ? `${trimmed}:00` : trimmed;
+    return `${withSeconds}-03:00`;
+  }
+  return trimmed;
+}

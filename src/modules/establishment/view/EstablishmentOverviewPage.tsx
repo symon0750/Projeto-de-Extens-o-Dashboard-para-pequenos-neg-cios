@@ -13,7 +13,6 @@ import {
 import { formatarDataBR, formatarDataHoraBR } from '@/shared/utils/date';
 
 const MODULOS_PLANEJADOS = [
-  { codigo: 'MOD-002', nome: 'Estoque' },
   { codigo: 'MOD-003', nome: 'Vendas' },
   { codigo: 'MOD-004', nome: 'Importação e exportação de planilhas' },
   { codigo: 'MOD-005', nome: 'Dashboard geral' },
@@ -127,9 +126,9 @@ export function EstablishmentOverviewPage() {
         <CardHeader>
           <CardTitle>Estrutura incremental da plataforma</CardTitle>
           <CardDescription>
-            Os módulos disponíveis já oferecem fundação autenticada, configurações operacionais e
-            catálogo de produtos e categorias. As demais áreas serão habilitadas na ordem
-            especificada.
+            Os módulos disponíveis já oferecem fundação autenticada, configurações operacionais,
+            catálogo de produtos/categorias e controle de estoque. As demais áreas serão habilitadas
+            na ordem especificada.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -154,6 +153,21 @@ export function EstablishmentOverviewPage() {
                   className="font-medium text-foreground hover:text-primary hover:underline"
                 >
                   MOD-001 · Produtos e categorias
+                </Link>
+              </div>
+              <span className="text-xs font-medium text-emerald-700 whitespace-nowrap">
+                Disponível
+              </span>
+            </div>
+
+            <div className="flex items-center justify-between gap-4 py-3 text-sm">
+              <div className="flex items-center gap-2.5">
+                <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" aria-hidden="true" />
+                <Link
+                  to="/estoque"
+                  className="font-medium text-foreground hover:text-primary hover:underline"
+                >
+                  MOD-002 · Estoque
                 </Link>
               </div>
               <span className="text-xs font-medium text-emerald-700 whitespace-nowrap">

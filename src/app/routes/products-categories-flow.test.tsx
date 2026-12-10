@@ -17,6 +17,8 @@ import type {
 } from '@/modules/establishment/model/establishment.types';
 import type { IEstablishmentRepository } from '@/modules/establishment/service/establishment.repository';
 import { EstablishmentService } from '@/modules/establishment/service/establishment.service';
+import type { IInventoryRepository } from '@/modules/inventory/service/inventory.repository';
+import { InventoryService } from '@/modules/inventory/service/inventory.service';
 import type { Categoria, Produto } from '@/modules/products/model/product.types';
 import type {
   AtualizarProdutoRepositoryPayload,
@@ -235,10 +237,27 @@ class TransactionalCatalogHarness {
       },
     };
 
+    const inventoryRepo: IInventoryRepository = {
+      listarSaldos: async () => [],
+      listarMovimentacoes: async () => [],
+      registrarMovimentacaoManual: async () => {
+        throw new Error('Not used');
+      },
+      verificarDisponibilidadeParaVenda: async (produtoId) => ({
+        disponivel: false,
+        produtoId,
+        ativo: false,
+        unidadeMedida: 'un',
+        estoqueAtual: 0,
+        motivo: 'Not used',
+      }),
+    };
+
     return {
       authService: new AuthService(authRepo),
       establishmentService: new EstablishmentService(estRepo),
       productService: new ProductService(prodRepo),
+      inventoryService: new InventoryService(inventoryRepo),
     };
   }
 }

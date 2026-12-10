@@ -14,3 +14,11 @@ export type {
   ValidacaoProdutoOperacao,
 } from '@/modules/products/model/product.types';
 export { UNIDADES_MEDIDA } from '@/modules/products/model/product.types';
+export type {
+  DisponibilidadeEstoqueResultado,
+  MovimentacaoEstoque,
+  SaldoProdutoEstoque,
+  SituacaoEstoque,
+  TipoMovimentacao,
+  TipoMovimentacaoManual,
+} from '@/modules/inventory/model/inventory.types';

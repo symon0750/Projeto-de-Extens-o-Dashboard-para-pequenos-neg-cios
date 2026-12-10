@@ -1619,20 +1619,26 @@ Referências aos diagramas gerais:
 
 ### Critérios de aceitação
 
-- [ ] O comerciante consegue consultar saldo e unidade de cada produto de seu estabelecimento.
-- [ ] O comerciante consegue registrar entradas, ajustes positivos/negativos e perdas.
-- [ ] Cada operação apresenta prévia do efeito no saldo antes da confirmação.
-- [ ] O sistema rejeita quantidades inválidas, precisão acima do permitido e valores fracionários para unidade `un`.
-- [ ] O sistema impede operações que produziriam saldo negativo, inclusive em solicitações concorrentes.
-- [ ] Cada alteração de saldo gera exatamente uma movimentação correspondente, na mesma transação.
-- [ ] Se a gravação falhar, nem o saldo nem a movimentação ficam parcialmente persistidos.
-- [ ] O comerciante consegue consultar o histórico de movimentações com filtros por produto, tipo e período.
-- [ ] Movimentações existentes não podem ser apagadas ou editadas fisicamente pela interface.
-- [ ] O sistema classifica corretamente estoque baixo e estoque zerado conforme as regras da Parte I.
-- [ ] A abertura de saldo criada no MOD-001 aparece no histórico e não é duplicada.
-- [ ] As operações destinadas ao MOD-003 possuem contratos testáveis e não dependem de chamadas em transações separadas.
-- [ ] RLS impede acesso a produtos e movimentações de outro estabelecimento.
-- [ ] Testes cobrem entrada, ajuste, perda, saldo zero, estoque mínimo, falha transacional e concorrência.
+- [x] O comerciante consegue consultar saldo e unidade de cada produto de seu estabelecimento.
+- [x] O comerciante consegue registrar entradas, ajustes positivos/negativos e perdas.
+- [x] Cada operação apresenta prévia do efeito no saldo antes da confirmação.
+- [x] O sistema rejeita quantidades inválidas, precisão acima do permitido e valores fracionários para unidade `un`.
+- [x] O sistema impede operações que produziriam saldo negativo, inclusive em solicitações concorrentes.
+- [x] Cada alteração de saldo gera exatamente uma movimentação correspondente, na mesma transação.
+- [x] Se a gravação falhar, nem o saldo nem a movimentação ficam parcialmente persistidos.
+- [x] O comerciante consegue consultar o histórico de movimentações com filtros por produto, tipo e período.
+- [x] Movimentações existentes não podem ser apagadas ou editadas fisicamente pela interface.
+- [x] O sistema classifica corretamente estoque baixo e estoque zerado conforme as regras da Parte I.
+- [x] A abertura de saldo criada no MOD-001 aparece no histórico e não é duplicada.
+- [x] As operações destinadas ao MOD-003 possuem contratos testáveis e não dependem de chamadas em transações separadas.
+- [x] RLS impede acesso a produtos e movimentações de outro estabelecimento.
+- [x] Testes cobrem entrada, ajuste, perda, saldo zero, estoque mínimo, falha transacional e concorrência.
+
+### Estado real da implementação — MOD-002
+
+- **Migration versionada:** `supabase/migrations/202612100003_mod002_estoque.sql` (`fn_classificar_situacao_estoque`, `listar_saldos_estoque`, `listar_movimentacoes_estoque`, `registrar_movimentacao_estoque_manual` com bloqueio `SELECT ... FOR UPDATE` e atualização condicional `(estoque_atual + delta) >= 0`, e contratos transacionais `fn_estoque_verificar_disponibilidade` e `fn_estoque_aplicar_movimentacao_venda` para o MOD-003).
+- **Camadas do módulo (`src/modules/inventory/`):** `model/inventory.types.ts`, `service/inventory.repository.ts`, `service/inventory.service.ts`, `controller/useInventoryController.ts`, `view/InventoryPage.tsx` (`/estoque`) e `src/infrastructure/repositories/supabase-inventory.repository.ts`.
+- **Testes automatizados:** testes reais PostgreSQL/PGlite (`supabase/tests/rls_mod002.test.ts` cobrindo concorrência, rollback transacional, imutabilidade, contratos do MOD-003 e RLS), testes unitários (`src/modules/inventory/model/inventory.types.test.ts`, `src/modules/inventory/service/inventory.service.test.ts`) e testes integrados de interface (`src/app/routes/inventory-flow.test.tsx`).
 
 ### Prompt de implementação — MOD-002
 

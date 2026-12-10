@@ -11,6 +11,7 @@ import { SignupPage } from '@/modules/auth/view/SignupPage';
 import { EstablishmentOverviewPage } from '@/modules/establishment/view/EstablishmentOverviewPage';
 import { EstablishmentSettingsPage } from '@/modules/establishment/view/EstablishmentSettingsPage';
 import { OnboardingPage } from '@/modules/establishment/view/OnboardingPage';
+import { InventoryPage } from '@/modules/inventory/view/InventoryPage';
 import { CategoriesPage } from '@/modules/products/view/CategoriesPage';
 import { ProductsPage } from '@/modules/products/view/ProductsPage';
 import { AppShellLayout } from '@/shared/layouts/AppShellLayout';
@@ -42,6 +43,7 @@ export function AppRouter() {
           <Route path="/inicio" element={<EstablishmentOverviewPage />} />
           <Route path="/produtos" element={<ProductsPage />} />
           <Route path="/categorias" element={<CategoriesPage />} />
+          <Route path="/estoque" element={<InventoryPage />} />
           <Route path="/configuracoes" element={<EstablishmentSettingsPage />} />
         </Route>
       </Route>
