@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { ESTABLISHMENT_CONTEXT_QUERY_KEY, useAuthContext } from '@/app/providers/AuthContext';
 import { useAppServices } from '@/app/providers/ServiceContainerContext';
+import { DASHBOARD_SALES_QUERY_KEY } from '@/modules/dashboard/controller/useDashboardController';
 import type {
   AtualizarEstabelecimentoInput,
   ConfigurarFuncionamentoInput,
@@ -34,9 +35,14 @@ export function useEstablishmentController() {
   const navigate = useNavigate();
 
   const invalidateEstablishment = async () => {
-    await queryClient.invalidateQueries({
-      queryKey: [ESTABLISHMENT_CONTEXT_QUERY_KEY, user?.id ?? null],
-    });
+    await Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: [ESTABLISHMENT_CONTEXT_QUERY_KEY, user?.id ?? null],
+      }),
+      queryClient.invalidateQueries({
+        queryKey: [DASHBOARD_SALES_QUERY_KEY, user?.id ?? null],
+      }),
+    ]);
   };
 
   const onboardingMutation = useMutation({

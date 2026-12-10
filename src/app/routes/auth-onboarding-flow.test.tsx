@@ -10,6 +10,8 @@ import type {
   IAuthRepository,
 } from '@/modules/auth/service/auth.repository';
 import { AuthService } from '@/modules/auth/service/auth.service';
+import type { IDashboardRepository } from '@/modules/dashboard/service/dashboard.repository';
+import { DashboardService } from '@/modules/dashboard/service/dashboard.service';
 import type {
   DiaFuncionamento,
   DiaSemanaCodigo,
@@ -21,10 +23,14 @@ import type {
   SalvarFuncionamentoPayload,
 } from '@/modules/establishment/service/establishment.repository';
 import { EstablishmentService } from '@/modules/establishment/service/establishment.service';
+import type { IImportExportRepository } from '@/modules/imports-exports/service/import-export.repository';
+import { ImportExportService } from '@/modules/imports-exports/service/import-export.service';
 import type { IInventoryRepository } from '@/modules/inventory/service/inventory.repository';
 import { InventoryService } from '@/modules/inventory/service/inventory.service';
 import type { IProductRepository } from '@/modules/products/service/product.repository';
 import { ProductService } from '@/modules/products/service/product.service';
+import type { ISalesRepository } from '@/modules/sales/service/sales.repository';
+import { SalesService } from '@/modules/sales/service/sales.service';
 
 class InMemoryHarness {
   public currentUser: AuthUser | null = null;
@@ -191,12 +197,59 @@ function createEmptyInventoryRepository(): IInventoryRepository {
   };
 }
 
+function createEmptySalesRepository(): ISalesRepository {
+  return {
+    listarVendas: async () => [],
+    obterDetalheVenda: async () => null,
+    listarItensVenda: async () => [],
+    registrarVendaManual: async () => {
+      throw new Error('Not used');
+    },
+    cancelarVenda: async () => {
+      throw new Error('Not used');
+    },
+  };
+}
+
+function createEmptyImportExportRepository(): IImportExportRepository {
+  return {
+    listarLotes: async () => [],
+    exportarVendasEstruturadas: async () => [],
+    importarCatalogoLote: async () => {
+      throw new Error('Not used');
+    },
+    importarVendasHistoricasLote: async () => {
+      throw new Error('Not used');
+    },
+    importarPosicaoEstoqueLote: async () => {
+      throw new Error('Not used');
+    },
+  };
+}
+
 function renderWithRouter(harness: InMemoryHarness, initialPath: string) {
+  const productRepo = createEmptyProductRepository();
+  const inventoryRepo = createEmptyInventoryRepository();
+  const emptyDashboardRepo: IDashboardRepository = {
+    obterResumoVendas: async () => {
+      throw new Error('Not used');
+    },
+    obterSituacaoEstoqueAtual: async () => {
+      throw new Error('Not used');
+    },
+  };
   const services = {
     authService: new AuthService(harness.createAuthRepository()),
     establishmentService: new EstablishmentService(harness.createEstablishmentRepository()),
-    productService: new ProductService(createEmptyProductRepository()),
-    inventoryService: new InventoryService(createEmptyInventoryRepository()),
+    productService: new ProductService(productRepo),
+    inventoryService: new InventoryService(inventoryRepo),
+    salesService: new SalesService(createEmptySalesRepository(), inventoryRepo),
+    importExportService: new ImportExportService(
+      createEmptyImportExportRepository(),
+      productRepo,
+      inventoryRepo,
+    ),
+    dashboardService: new DashboardService(emptyDashboardRepo),
   };
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },

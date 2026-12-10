@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { useAuthContext } from '@/app/providers/AuthContext';
 import { useAppServices } from '@/app/providers/ServiceContainerContext';
+import { DASHBOARD_STOCK_QUERY_KEY } from '@/modules/dashboard/controller/useDashboardController';
 import type {
   FiltroMovimentacoesEstoque,
   FiltroSaldosEstoque,
@@ -74,6 +75,7 @@ export function useInventoryController(
       queryClient.invalidateQueries({ queryKey: [INVENTORY_BALANCES_QUERY_KEY, userId] }),
       queryClient.invalidateQueries({ queryKey: [INVENTORY_MOVEMENTS_QUERY_KEY, userId] }),
       queryClient.invalidateQueries({ queryKey: [PRODUCTS_QUERY_KEY, userId] }),
+      queryClient.invalidateQueries({ queryKey: [DASHBOARD_STOCK_QUERY_KEY, userId] }),
     ]);
   };
 

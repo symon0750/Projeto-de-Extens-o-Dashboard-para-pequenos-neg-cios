@@ -2,10 +2,13 @@ import {
   BarChart3,
   Boxes,
   Building2,
+  FileSpreadsheet,
   Home,
+  LayoutDashboard,
   LogOut,
   Menu,
   Package,
+  ReceiptText,
   Settings,
   Tags,
   X,
@@ -19,9 +22,12 @@ import { cn } from '@/shared/utils/cn';
 
 const NAV_ITEMS = [
   { to: '/inicio', label: 'Visão geral', icon: Home },
+  { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/produtos', label: 'Produtos', icon: Package },
   { to: '/categorias', label: 'Categorias', icon: Tags },
   { to: '/estoque', label: 'Estoque', icon: Boxes },
+  { to: '/vendas', label: 'Vendas', icon: ReceiptText },
+  { to: '/importacao-exportacao', label: 'Importar / Exportar', icon: FileSpreadsheet },
   { to: '/configuracoes', label: 'Configurações', icon: Settings },
 ] as const;
 

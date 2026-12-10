@@ -11,12 +11,16 @@ import type {
   IAuthRepository,
 } from '@/modules/auth/service/auth.repository';
 import { AuthService } from '@/modules/auth/service/auth.service';
+import type { IDashboardRepository } from '@/modules/dashboard/service/dashboard.repository';
+import { DashboardService } from '@/modules/dashboard/service/dashboard.service';
 import type {
   DiaFuncionamento,
   Estabelecimento,
 } from '@/modules/establishment/model/establishment.types';
 import type { IEstablishmentRepository } from '@/modules/establishment/service/establishment.repository';
 import { EstablishmentService } from '@/modules/establishment/service/establishment.service';
+import type { IImportExportRepository } from '@/modules/imports-exports/service/import-export.repository';
+import { ImportExportService } from '@/modules/imports-exports/service/import-export.service';
 import {
   classificarSituacaoEstoque,
   type MovimentacaoEstoque,
@@ -30,6 +34,8 @@ import type {
 import { InventoryService } from '@/modules/inventory/service/inventory.service';
 import type { IProductRepository } from '@/modules/products/service/product.repository';
 import { ProductService } from '@/modules/products/service/product.service';
+import type { ISalesRepository } from '@/modules/sales/service/sales.repository';
+import { SalesService } from '@/modules/sales/service/sales.service';
 import { AppError } from '@/shared/types/errors';
 
 class TransactionalInventoryHarness {
@@ -310,11 +316,49 @@ class TransactionalInventoryHarness {
       },
     };
 
+    const salesRepo: ISalesRepository = {
+      listarVendas: async () => [],
+      obterDetalheVenda: async () => null,
+      listarItensVenda: async () => [],
+      registrarVendaManual: async () => {
+        throw new Error('Not used');
+      },
+      cancelarVenda: async () => {
+        throw new Error('Not used');
+      },
+    };
+
+    const importExportRepo: IImportExportRepository = {
+      listarLotes: async () => [],
+      exportarVendasEstruturadas: async () => [],
+      importarCatalogoLote: async () => {
+        throw new Error('Not used');
+      },
+      importarVendasHistoricasLote: async () => {
+        throw new Error('Not used');
+      },
+      importarPosicaoEstoqueLote: async () => {
+        throw new Error('Not used');
+      },
+    };
+
+    const dashboardRepo: IDashboardRepository = {
+      obterResumoVendas: async () => {
+        throw new Error('Not used');
+      },
+      obterSituacaoEstoqueAtual: async () => {
+        throw new Error('Not used');
+      },
+    };
+
     return {
       authService: new AuthService(authRepo),
       establishmentService: new EstablishmentService(estRepo),
       productService: new ProductService(prodRepo),
       inventoryService: new InventoryService(invRepo),
+      salesService: new SalesService(salesRepo, invRepo),
+      importExportService: new ImportExportService(importExportRepo, prodRepo, invRepo),
+      dashboardService: new DashboardService(dashboardRepo),
     };
   }
 }

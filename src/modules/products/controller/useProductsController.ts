@@ -3,6 +3,10 @@ import { toast } from 'sonner';
 import { useAuthContext } from '@/app/providers/AuthContext';
 import { useAppServices } from '@/app/providers/ServiceContainerContext';
 import {
+  DASHBOARD_SALES_QUERY_KEY,
+  DASHBOARD_STOCK_QUERY_KEY,
+} from '@/modules/dashboard/controller/useDashboardController';
+import {
   CATEGORIES_QUERY_KEY,
   PRODUCTS_QUERY_KEY,
 } from '@/modules/products/controller/useCategoriesController';
@@ -51,6 +55,8 @@ export function useProductsController(filtro: FiltroProdutos = {}) {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: [PRODUCTS_QUERY_KEY, userId] }),
       queryClient.invalidateQueries({ queryKey: [CATEGORIES_QUERY_KEY, userId] }),
+      queryClient.invalidateQueries({ queryKey: [DASHBOARD_STOCK_QUERY_KEY, userId] }),
+      queryClient.invalidateQueries({ queryKey: [DASHBOARD_SALES_QUERY_KEY, userId] }),
     ]);
   };
 

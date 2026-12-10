@@ -1809,24 +1809,31 @@ Não criar diagramas paralelos. Alterações necessárias no domínio deverão a
 
 ### Critérios de aceitação
 
-- [ ] O comerciante consegue iniciar uma venda e incluir um ou mais produtos ativos.
-- [ ] O formulário apresenta a quantidade disponível e impede quantidade inválida ou incompatível com a unidade.
-- [ ] O comerciante consegue ajustar o preço praticado e informar desconto por item, respeitando os limites.
-- [ ] Subtotais e total são calculados com precisão decimal e seguem a regra de arredondamento definida.
-- [ ] A venda preserva snapshots de preço, desconto e custo conhecido no momento da confirmação.
-- [ ] O sistema revalida o estoque no banco no momento da confirmação.
-- [ ] Venda, itens, saídas de estoque e atualização do saldo são atômicos.
-- [ ] Duas solicitações concorrentes não conseguem vender mais que o estoque disponível.
-- [ ] Repetir uma solicitação por falha de rede ou duplo clique não cria uma segunda venda.
-- [ ] O comerciante consegue consultar histórico por período e produto, e consultar os detalhes de uma venda.
-- [ ] O comerciante consegue cancelar integralmente uma venda concluída e informar o motivo.
-- [ ] Para cada item, o comerciante consegue escolher retorno vendável ou perda.
-- [ ] Itens retornados geram `SALE_RETURN`; itens classificados como perda não geram retorno ao saldo.
-- [ ] O cancelamento e todos os movimentos de retorno são atômicos.
-- [ ] Venda cancelada não participa dos KPIs de vendas válidas.
-- [ ] O fluxo de cancelamento diferencia a origem `MANUAL` da origem `IMPORT`, preparando a integração futura sem antecipar o MOD-004.
-- [ ] O usuário não consegue consultar ou operar vendas de outro estabelecimento.
-- [ ] Testes cobrem cálculo, arredondamento, estoque insuficiente, concorrência, idempotência, cancelamento, retorno, perda e rollback.
+- [x] O comerciante consegue iniciar uma venda e incluir um ou mais produtos ativos.
+- [x] O formulário apresenta a quantidade disponível e impede quantidade inválida ou incompatível com a unidade.
+- [x] O comerciante consegue ajustar o preço praticado e informar desconto por item, respeitando os limites.
+- [x] Subtotais e total são calculados com precisão decimal e seguem a regra de arredondamento definida.
+- [x] A venda preserva snapshots de preço, desconto e custo conhecido no momento da confirmação.
+- [x] O sistema revalida o estoque no banco no momento da confirmação.
+- [x] Venda, itens, saídas de estoque e atualização do saldo são atômicos.
+- [x] Duas solicitações concorrentes não conseguem vender mais que o estoque disponível.
+- [x] Repetir uma solicitação por falha de rede ou duplo clique não cria uma segunda venda.
+- [x] O comerciante consegue consultar histórico por período e produto, e consultar os detalhes de uma venda.
+- [x] O comerciante consegue cancelar integralmente uma venda concluída e informar o motivo.
+- [x] Para cada item, o comerciante consegue escolher retorno vendável ou perda.
+- [x] Itens retornados geram `SALE_RETURN`; itens classificados como perda não geram retorno ao saldo.
+- [x] O cancelamento e todos os movimentos de retorno são atômicos.
+- [x] Venda cancelada não participa dos KPIs de vendas válidas.
+- [x] O fluxo de cancelamento diferencia a origem `MANUAL` da origem `IMPORT`, preparando a integração futura sem antecipar o MOD-004.
+- [x] O usuário não consegue consultar ou operar vendas de outro estabelecimento.
+- [x] Testes cobrem cálculo, arredondamento, estoque insuficiente, concorrência, idempotência, cancelamento, retorno, perda e rollback.
+
+### Estado real da implementação — MOD-003
+
+- **Migration versionada:** `supabase/migrations/202612100004_mod003_vendas.sql` (tabelas `public.venda` e `public.item_venda`, índices parciais de idempotência e de código externo, triggers de imutabilidade `trg_venda_proteger` e `trg_item_venda_proteger`, FK composta de `movimentacao_estoque` para `venda`, políticas RLS por `estabelecimento_id`, além das RPCs `registrar_venda_manual`, `cancelar_venda`, `listar_vendas_historico` e `listar_itens_venda` integradas aos contratos do MOD-002 `fn_estoque_aplicar_movimentacao_venda`).
+- **Camadas do módulo (`src/modules/sales/`):** `model/sales.types.ts` (aritmética decimal exata via `BigInt` em centavos/milésimos e arredondamento `half-away-from-zero`, espelhando `ROUND(numeric, 2)` do PostgreSQL, e agregação de vendas válidas para KPIs), `service/sales.repository.ts`, `service/sales.service.ts`, `controller/useSalesController.ts`, `view/SalesPage.tsx` (`/vendas`), `view/SaleDetailModal.tsx`, `view/CancelSaleModal.tsx` e `src/infrastructure/repositories/supabase-sales.repository.ts`.
+- **Idempotência e concorrência:** `registrar_venda_manual` utiliza `idempotency_key` único por estabelecimento com `pg_advisory_xact_lock`, validação de assinatura canônica dos itens para rejeitar reutilização com payload divergente (`IDEMPOTENCY_CONFLICT`) e bloqueio determinístico `SELECT ... FOR UPDATE` ordenado por `produto_id` antes da baixa via MOD-002.
+- **Testes automatizados:** testes reais PostgreSQL/PGlite (`supabase/tests/rls_mod003.test.ts`), testes unitários de cálculo/arredondamento e serviço (`src/modules/sales/model/sales.types.test.ts`, `src/modules/sales/service/sales.service.test.ts`) e testes integrados de interface (`src/app/routes/sales-flow.test.tsx`).
 
 ### Prompt de implementação — MOD-003
 
@@ -2013,28 +2020,35 @@ Não criar diagramas paralelos. Caso a inspeção do código revele atributo ou 
 
 ### Critérios de aceitação
 
-- [ ] O comerciante consegue baixar os três modelos oficiais XLSX e cada modelo identifica sua versão e contém instruções.
-- [ ] O sistema aceita somente XLSX que corresponda ao tipo e à versão oficiais esperados.
-- [ ] Arquivos de formato, abas, cabeçalhos ou versão incompatíveis são rejeitados com explicação compreensível.
-- [ ] A prévia apresenta novos registros, duplicidades, avisos e erros impeditivos, identificando linha/coluna sempre que possível.
-- [ ] Nenhum dado é persistido antes da confirmação do comerciante.
-- [ ] O backend revalida os dados e as regras antes da gravação.
-- [ ] O catálogo importa categorias e produtos, reutilizando categorias equivalentes e detectando conflitos de códigos de produto.
-- [ ] A importação histórica agrupa corretamente itens com o mesmo código externo de venda e exige código externo estável por item.
-- [ ] Vendas históricas concluídas e canceladas preservam origem, data, situação e dados obrigatórios de cancelamento.
-- [ ] Vendas históricas importadas não criam `SALE_OUT`, `SALE_RETURN` nem alteram o saldo atual.
-- [ ] A importação de estoque cria movimentação `OPENING` para saldo positivo somente quando não há histórico de movimentações.
-- [ ] Reimportar o mesmo conjunto de dados não cria registros duplicados nem movimentações adicionais.
-- [ ] Mesma chave com conteúdo divergente bloqueia a confirmação e apresenta conflito.
-- [ ] Um lote com erro impeditivo não grava parcialmente produtos, vendas, itens, movimentações ou lote confirmado.
-- [ ] A confirmação grava todos os novos registros e o lote de auditoria em uma única transação.
-- [ ] O sistema registra período coberto e declaração de completude dos lotes de vendas históricas.
-- [ ] Exportações estruturadas seguem os modelos oficiais e preservam códigos necessários à reimportação.
-- [ ] Reimportar exportação de vendas manuais pelo mesmo estabelecimento é reconhecido como duplicidade quando o conteúdo coincide.
-- [ ] Reimportar snapshot de estoque idêntico não altera o saldo; diferença para produto com histórico de movimentações é bloqueada e orienta ajuste manual.
-- [ ] O comerciante consegue consultar o resultado dos lotes confirmados.
-- [ ] RLS impede importar, consultar ou exportar dados de outro estabelecimento.
-- [ ] Testes cobrem versão inválida, abas ausentes, campos inválidos, categoria reutilizada, produto duplicado/conflitante, venda com múltiplos itens, venda cancelada, estoque inicial, reimportação idempotente, conflito, cancelamento da prévia e rollback transacional.
+- [x] O comerciante consegue baixar os três modelos oficiais XLSX e cada modelo identifica sua versão e contém instruções.
+- [x] O sistema aceita somente XLSX que corresponda ao tipo e à versão oficiais esperados.
+- [x] Arquivos de formato, abas, cabeçalhos ou versão incompatíveis são rejeitados com explicação compreensível.
+- [x] A prévia apresenta novos registros, duplicidades, avisos e erros impeditivos, identificando linha/coluna sempre que possível.
+- [x] Nenhum dado é persistido antes da confirmação do comerciante.
+- [x] O backend revalida os dados e as regras antes da gravação.
+- [x] O catálogo importa categorias e produtos, reutilizando categorias equivalentes e detectando conflitos de códigos de produto.
+- [x] A importação histórica agrupa corretamente itens com o mesmo código externo de venda e exige código externo estável por item.
+- [x] Vendas históricas concluídas e canceladas preservam origem, data, situação e dados obrigatórios de cancelamento.
+- [x] Vendas históricas importadas não criam `SALE_OUT`, `SALE_RETURN` nem alteram o saldo atual.
+- [x] A importação de estoque cria movimentação `OPENING` para saldo positivo somente quando não há histórico de movimentações.
+- [x] Reimportar o mesmo conjunto de dados não cria registros duplicados nem movimentações adicionais.
+- [x] Mesma chave com conteúdo divergente bloqueia a confirmação e apresenta conflito.
+- [x] Um lote com erro impeditivo não grava parcialmente produtos, vendas, itens, movimentações ou lote confirmado.
+- [x] A confirmação grava todos os novos registros e o lote de auditoria em uma única transação.
+- [x] O sistema registra período coberto e declaração de completude dos lotes de vendas históricas.
+- [x] Exportações estruturadas seguem os modelos oficiais e preservam códigos necessários à reimportação.
+- [x] Reimportar exportação de vendas manuais pelo mesmo estabelecimento é reconhecido como duplicidade quando o conteúdo coincide.
+- [x] Reimportar snapshot de estoque idêntico não altera o saldo; diferença para produto com histórico de movimentações é bloqueada e orienta ajuste manual.
+- [x] O comerciante consegue consultar o resultado dos lotes confirmados.
+- [x] RLS impede importar, consultar ou exportar dados de outro estabelecimento.
+- [x] Testes cobrem versão inválida, abas ausentes, campos inválidos, categoria reutilizada, produto duplicado/conflitante, venda com múltiplos itens, venda cancelada, estoque inicial, reimportação idempotente, conflito, cancelamento da prévia e rollback transacional.
+
+### Estado real da implementação — MOD-004
+
+- **Migration versionada:** `supabase/migrations/202612100005_mod004_importacao_exportacao.sql` (tabela `public.lote_importacao` com restrição imutável `trg_lote_importacao_proteger`, FKs compostas de `venda` e `movimentacao_estoque` por `(estabelecimento_id, lote_importacao_id)`, RLS por `estabelecimento_id`, helper de contrato `fn_mod004_validar_contrato_arquivo`, RPCs transacionais `importar_catalogo_lote`, `importar_vendas_historicas_lote` e `importar_posicao_estoque_lote`, além das consultas `listar_lotes_importacao` e `exportar_vendas_estruturadas`).
+- **Camadas do módulo (`src/modules/imports-exports/`):** `model/import-export.types.ts` (contratos oficiais `v1.0.0`, limites de 10 MB e 10.000 linhas por lote e validação de período), `model/xlsx-workbook.ts` (leitura/geração `.xlsx` com SheetJS CE, verificação binária OOXML `PK/xl/`, parsing no fuso `America/Fortaleza` e exportação estruturada reimportável), `service/import-export.repository.ts`, `service/import-export.service.ts`, `controller/useImportExportController.ts`, `view/ImportExportPage.tsx` (`/importacao-exportacao`) e `src/infrastructure/repositories/supabase-import-export.repository.ts`.
+- **Contratos e idempotência:** vendas históricas gravam com `origem = 'IMPORT'` sem movimentação de estoque e com agrupamento por `codigo_venda_externo` + `codigo_item_externo`; vendas manuais exportadas utilizam `venda.id` e `item_venda.id` como identificadores estáveis reconhecidos na reimportação; abertura inicial de estoque (`OPENING`) verifica ausência de linhas em `movimentacao_estoque` para não bloquear produtos importados apenas com vendas históricas.
+- **Testes automatizados:** testes reais PostgreSQL/PGlite (`supabase/tests/rls_mod004.test.ts`), testes unitários XLSX e de serviço (`src/modules/imports-exports/model/xlsx-workbook.test.ts`, `src/modules/imports-exports/service/import-export.service.test.ts`) e fluxo integrado de UI (`src/app/routes/import-export-flow.test.tsx`).
 
 ### Prompt de implementação — MOD-004
 
@@ -2202,23 +2216,30 @@ O dashboard não deverá criar tabelas para armazenar manualmente valores de KPI
 
 ### Critérios de aceitação
 
-- [ ] O comerciante autenticado consegue acessar a visão geral do próprio estabelecimento.
-- [ ] O dashboard apresenta os KPIs-001 a KPI-008 conforme aplicabilidade e cobertura dos dados.
-- [ ] Faturamento, quantidade de vendas e ticket médio excluem vendas canceladas.
-- [ ] Vendas históricas importadas concluídas são incluídas quando pertencem ao período; importadas canceladas são excluídas.
-- [ ] Quantidades comercializadas e ranking não misturam unidades incompatíveis.
-- [ ] O gráfico apresenta evolução de vendas/faturamento por dia, semana ou mês e identifica a granularidade utilizada.
-- [ ] Os filtros aceitam intervalos válidos e atualizam os indicadores de vendas.
-- [ ] Os indicadores atuais de estoque não mudam quando o período de vendas é alterado.
-- [ ] Produtos com estoque baixo, zerado e sem custo conhecido são identificados conforme as regras da Parte I.
-- [ ] Ticket médio é indisponível quando não há vendas válidas, evitando divisão por zero.
-- [ ] Dias sem registro não são convertidos em zero sem cobertura confirmada.
-- [ ] A interface diferencia carregamento, erro, ausência de dados e valor igual a zero.
-- [ ] Explicações dos KPIs apresentam significado e fórmula de maneira acessível.
-- [ ] Cards e gráficos não permitem alterações diretas de produtos, vendas ou estoque.
-- [ ] Após registro/cancelamento de venda ou movimentação de estoque, os dados pertinentes podem ser atualizados sem recarregar toda a aplicação.
-- [ ] Os dados consultados respeitam RLS e não contêm informações de outro estabelecimento.
-- [ ] Testes validam fórmulas, filtros, exclusão de cancelamentos, unidades incompatíveis, cobertura de dados e independência dos indicadores de estoque.
+- [x] O comerciante autenticado consegue acessar a visão geral do próprio estabelecimento.
+- [x] O dashboard apresenta os KPIs-001 a KPI-008 conforme aplicabilidade e cobertura dos dados.
+- [x] Faturamento, quantidade de vendas e ticket médio excluem vendas canceladas.
+- [x] Vendas históricas importadas concluídas são incluídas quando pertencem ao período; importadas canceladas são excluídas.
+- [x] Quantidades comercializadas e ranking não misturam unidades incompatíveis.
+- [x] O gráfico apresenta evolução de vendas/faturamento por dia, semana ou mês e identifica a granularidade utilizada.
+- [x] Os filtros aceitam intervalos válidos e atualizam os indicadores de vendas.
+- [x] Os indicadores atuais de estoque não mudam quando o período de vendas é alterado.
+- [x] Produtos com estoque baixo, zerado e sem custo conhecido são identificados conforme as regras da Parte I.
+- [x] Ticket médio é indisponível quando não há vendas válidas, evitando divisão por zero.
+- [x] Dias sem registro não são convertidos em zero sem cobertura confirmada.
+- [x] A interface diferencia carregamento, erro, ausência de dados e valor igual a zero.
+- [x] Explicações dos KPIs apresentam significado e fórmula de maneira acessível.
+- [x] Cards e gráficos não permitem alterações diretas de produtos, vendas ou estoque.
+- [x] Após registro/cancelamento de venda ou movimentação de estoque, os dados pertinentes podem ser atualizados sem recarregar toda a aplicação.
+- [x] Os dados consultados respeitam RLS e não contêm informações de outro estabelecimento.
+- [x] Testes validam fórmulas, filtros, exclusão de cancelamentos, unidades incompatíveis, cobertura de dados e independência dos indicadores de estoque.
+
+### Estado real da implementação — MOD-005
+
+- **Migration versionada:** `supabase/migrations/202612100006_mod005_dashboard.sql` (RPCs `SECURITY INVOKER` somente leitura `obter_dashboard_vendas_resumo(DATE, DATE, TEXT)` e `obter_dashboard_estoque_atual()`, sem criação de tabelas persistidas de KPIs, com isolamento por `meu_estabelecimento_id()` e RLS, filtro de intervalo no fuso `America/Fortaleza`, avaliação diária de cobertura combinando `dia_funcionamento`, `cobertura_vendas_manuais_desde` e `lote_importacao` com `historico_completo = true`, e reuso da função `fn_classificar_situacao_estoque`).
+- **Camadas do módulo (`src/modules/dashboard/`):** `model/dashboard.types.ts` (presets de período, padrão últimos 30 dias em `America/Fortaleza`, validação Zod de intervalo, resolução de granularidade `DAY`/`WEEK`/`MONTH`, ordenação de ranking respeitando unidades e definições `KPI_DEFINICOES` para UC-011), `service/dashboard.repository.ts`, `service/dashboard.service.ts`, `controller/useDashboardController.ts` (consultas TanStack Query independentes para vendas e estoque atual + invalidação cruzada nos controllers de MOD-000 a MOD-004), `view/DashboardCharts.tsx` (Apache ECharts via `echarts-for-react` em SVG), `view/KpiExplanationDialog.tsx`, `view/DashboardPage.tsx` (rota `/dashboard` protegida por `EstablishmentReadyRoute`) e `src/infrastructure/repositories/supabase-dashboard.repository.ts`.
+- **Integração na plataforma:** rota `/dashboard` adicionada em `AppRouter.tsx`, item `Dashboard` na barra lateral de `AppShellLayout.tsx` e destaque de disponibilidade do `MOD-005 · Dashboard geral` em `EstablishmentOverviewPage.tsx`.
+- **Testes automatizados:** testes reais PostgreSQL/PGlite (`supabase/tests/rls_mod005.test.ts`), testes unitários de domínio e serviço (`src/modules/dashboard/model/dashboard.types.test.ts`, `src/modules/dashboard/service/dashboard.service.test.ts`) e testes integrados de UI/rotas (`src/app/routes/dashboard-flow.test.tsx`).
 
 ### Prompt de implementação — MOD-005
 

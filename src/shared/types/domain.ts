@@ -22,3 +22,16 @@ export type {
   TipoMovimentacao,
   TipoMovimentacaoManual,
 } from '@/modules/inventory/model/inventory.types';
+export type {
+  DestinoCancelamento,
+  ItemVenda,
+  OrigemVenda,
+  SituacaoVenda,
+  Venda,
+  VendaDetalhada,
+} from '@/modules/sales/model/sales.types';
+export type {
+  LoteImportacao,
+  PreviaImportacao,
+  TipoDadosImportacao,
+} from '@/modules/imports-exports/model/import-export.types';

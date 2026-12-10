@@ -13,9 +13,6 @@ import {
 import { formatarDataBR, formatarDataHoraBR } from '@/shared/utils/date';
 
 const MODULOS_PLANEJADOS = [
-  { codigo: 'MOD-003', nome: 'Vendas' },
-  { codigo: 'MOD-004', nome: 'Importação e exportação de planilhas' },
-  { codigo: 'MOD-005', nome: 'Dashboard geral' },
   { codigo: 'MOD-006', nome: 'Análise estatística' },
   { codigo: 'MOD-007', nome: 'Relatórios' },
 ] as const;
@@ -168,6 +165,51 @@ export function EstablishmentOverviewPage() {
                   className="font-medium text-foreground hover:text-primary hover:underline"
                 >
                   MOD-002 · Estoque
+                </Link>
+              </div>
+              <span className="text-xs font-medium text-emerald-700 whitespace-nowrap">
+                Disponível
+              </span>
+            </div>
+
+            <div className="flex items-center justify-between gap-4 py-3 text-sm">
+              <div className="flex items-center gap-2.5">
+                <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" aria-hidden="true" />
+                <Link
+                  to="/vendas"
+                  className="font-medium text-foreground hover:text-primary hover:underline"
+                >
+                  MOD-003 · Vendas
+                </Link>
+              </div>
+              <span className="text-xs font-medium text-emerald-700 whitespace-nowrap">
+                Disponível
+              </span>
+            </div>
+
+            <div className="flex items-center justify-between gap-4 py-3 text-sm">
+              <div className="flex items-center gap-2.5">
+                <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" aria-hidden="true" />
+                <Link
+                  to="/importacao-exportacao"
+                  className="font-medium text-foreground hover:text-primary hover:underline"
+                >
+                  MOD-004 · Importação e exportação de planilhas
+                </Link>
+              </div>
+              <span className="text-xs font-medium text-emerald-700 whitespace-nowrap">
+                Disponível
+              </span>
+            </div>
+
+            <div className="flex items-center justify-between gap-4 py-3 text-sm">
+              <div className="flex items-center gap-2.5">
+                <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" aria-hidden="true" />
+                <Link
+                  to="/dashboard"
+                  className="font-medium text-foreground hover:text-primary hover:underline"
+                >
+                  MOD-005 · Dashboard geral
                 </Link>
               </div>
               <span className="text-xs font-medium text-emerald-700 whitespace-nowrap">
