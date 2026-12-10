@@ -1830,7 +1830,763 @@ Implemente exclusivamente o MOD-003 — Vendas, após verificar que MOD-000, MOD
 
 ---
 
-## 13. Controle de conclusão dos módulos 0 a 3
+---
+
+# 13. MOD-004 — Importação e exportação de dados
+
+## 13.1. Objetivo e escopo
+
+Implementar os mecanismos padronizados de entrada em lote e saída de dados da plataforma. O módulo deverá permitir que o comerciante baixe modelos oficiais XLSX, preencha esses modelos fora da plataforma, importe produtos/categorias, vendas históricas e posição atual do estoque, visualize uma prévia da validação e confirme ou cancele a operação. Também deverá permitir exportar os dados comerciais estruturados em arquivos compatíveis com os modelos oficiais.
+
+Este módulo é importante para permitir que comerciantes que já possuem registros em planilhas aproveitem seu histórico sem precisar cadastrar tudo manualmente. A importação de vendas históricas deverá alimentar os módulos de dashboard, análise e relatórios sem repetir movimentações no estoque atual.
+
+**Incluído no escopo:**
+
+- Disponibilizar os três modelos oficiais versionados: catálogo de categorias e produtos, vendas históricas e posição atual do estoque.
+- Ler arquivos `.xlsx` com SheetJS Community Edition.
+- Validar estrutura, versão, abas, cabeçalhos, campos, tipos, referências, unidades e regras de negócio.
+- Apresentar prévia com linhas novas, duplicidades idênticas, avisos e erros impeditivos.
+- Importar categorias e produtos respeitando os códigos de referência e as regras de normalização.
+- Importar vendas históricas com data/hora, itens, preço, desconto e situação original, sem baixar o estoque.
+- Importar posição atual do estoque como abertura somente nas condições definidas na Parte I.
+- Registrar lotes confirmados e seus resultados.
+- Exportar produtos/categorias, vendas e posição atual do estoque em estruturas oficiais reimportáveis.
+
+**Fora do escopo deste módulo:**
+
+- Importar CSV, XLS antigo, ODS, PDF, arquivos arbitrários ou planilhas criadas a partir de estruturas diferentes dos modelos oficiais.
+- Integração automática com sistemas de terceiros, APIs de PDV ou serviços externos.
+- Sincronização bidirecional em tempo real com outras aplicações.
+- Exportação de relatórios analíticos consolidados, que pertence ao MOD-007. O MOD-004 exporta dados estruturados reimportáveis.
+- Atualização silenciosa de produtos ou vendas existentes a partir de linhas conflitantes.
+- Reprocessamento de vendas históricas para gerar baixas ou retornos no estoque atual.
+
+## 13.2. Funcionalidades
+
+| ID | Funcionalidade | Requisito(s) |
+|---|---|---|
+| F-004-01 | Disponibilizar o modelo XLSX oficial de categorias e produtos, com instruções e identificação da versão. | RF-043, RF-056 |
+| F-004-02 | Disponibilizar o modelo XLSX oficial de vendas históricas, com uma linha por item vendido e identificadores externos estáveis. | RF-043, RF-056 |
+| F-004-03 | Disponibilizar o modelo XLSX oficial de posição atual do estoque. | RF-043, RF-056 |
+| F-004-04 | Receber arquivo XLSX e identificar o tipo de importação e a versão do modelo. | RF-044, RF-056 |
+| F-004-05 | Validar abas, cabeçalhos, tipos, campos obrigatórios, datas, unidades, referências e consistência dos dados. | RF-044 a RF-046, RF-056 |
+| F-004-06 | Apresentar prévia de registros novos, duplicidades idênticas, avisos e erros, identificando linha e coluna quando possível. | RF-047, RF-053, RF-059 |
+| F-004-07 | Permitir confirmar ou cancelar a importação após consultar a prévia. | RF-048, RF-058 |
+| F-004-08 | Importar categorias e produtos novos, reutilizando categorias equivalentes e respeitando códigos de referência únicos. | RF-045, RF-046, RF-053, RF-059 |
+| F-004-09 | Importar vendas históricas concluídas ou canceladas, agrupando corretamente as linhas por transação e preservando seus identificadores externos. | RF-045, RF-046, RF-050, RF-057, RF-059 |
+| F-004-10 | Importar posição inicial do estoque somente quando permitido pelas regras de movimentação existentes. | RF-045, RF-051, RF-060 |
+| F-004-11 | Registrar lote confirmado, versão do modelo, período coberto quando aplicável, declaração de completude e resumo do resultado. | RF-049, RF-057, RF-058 |
+| F-004-12 | Detectar reimportações idênticas e conflitos de mesma chave com conteúdo diferente, sem duplicar ou sobrescrever registros. | RF-053, RF-059 |
+| F-004-13 | Exportar catálogo de produtos/categorias em formato compatível com o modelo oficial. | RF-052 |
+| F-004-14 | Exportar histórico de vendas em formato compatível com o modelo oficial, incluindo identificadores estáveis dos itens. | RF-052 |
+| F-004-15 | Exportar posição atual de estoque em formato compatível com o modelo oficial. | RF-052 |
+| F-004-16 | Consultar o resultado das importações confirmadas anteriormente. | RF-049 |
+
+Os modelos deverão conter uma aba de instruções e a identificação inequívoca da versão. Os nomes das abas, cabeçalhos e tipos serão definidos como contratos de dados e não poderão ser alterados sem atualização da versão do modelo e da documentação.
+
+## 13.3. Regras de negócio
+
+1. O único formato aceito no MVP é `.xlsx`. Arquivos `.xls`, `.csv`, `.ods`, PDFs e arquivos que não correspondam ao modelo oficial versionado deverão ser rejeitados.
+2. Serão disponibilizados três modelos: catálogo de categorias e produtos; vendas históricas; posição atual de estoque. O modelo de catálogo conterá abas `INSTRUCOES`, `CATEGORIAS` e `PRODUTOS`. Os modelos de vendas e estoque conterão suas próprias abas de instruções e dados.
+3. A versão do modelo deverá ser verificada antes de interpretar os dados. Versão ausente, desconhecida ou incompatível deverá bloquear a importação e informar a necessidade de baixar um modelo atualizado.
+4. A planilha de catálogo não será responsável por importar o saldo atual. O saldo será importado separadamente pelo modelo de posição de estoque. Produtos criados por importação do catálogo iniciarão com saldo zero até que uma posição inicial seja importada ou uma movimentação seja registrada.
+5. A importação de categorias deverá normalizar espaços e diferenças entre maiúsculas/minúsculas para localizar categorias equivalentes no mesmo estabelecimento. Categorias existentes equivalentes serão reutilizadas; categorias ausentes poderão ser criadas a partir da aba `CATEGORIAS`.
+6. O código de referência do produto será obrigatório e único no estabelecimento. Produto com código novo poderá ser criado. Produto com código existente e conteúdo normalizado idêntico será tratado como duplicidade idêntica. Mesmo código com conteúdo diferente será conflito; o sistema não atualizará o produto silenciosamente.
+7. A planilha de vendas históricas terá uma linha por item vendido. Linhas de itens pertencentes à mesma transação compartilharão o mesmo código externo da venda; cada item possuirá seu próprio código externo de item, único dentro daquela venda.
+8. A repetição do código externo da venda em várias linhas do mesmo arquivo é esperada. Não deve ser tratada como duplicidade quando as linhas representam itens distintos da mesma transação.
+9. Todas as linhas pertencentes à mesma venda deverão manter consistência de data/hora e situação. O código externo da venda e o conjunto completo de itens serão usados na detecção de reimportações. Código de item repetido na mesma venda com conteúdo diferente será conflito.
+10. Para uma venda importada já existente, o mesmo código externo e o mesmo conjunto normalizado de itens serão considerados duplicidade idêntica e não serão inseridos novamente. O mesmo código externo com conjunto diferente de itens ou dados diferentes será conflito e bloqueará a confirmação do lote.
+11. A planilha de vendas deverá referenciar produtos já cadastrados no estabelecimento pelo código de referência. A importação histórica não criará produtos implicitamente nem alterará o catálogo. Produtos inativos poderão ser referenciados quando já existirem, pois podem aparecer em vendas antigas.
+12. Vendas históricas concluídas serão gravadas com origem `IMPORT`, situação concluída e data/hora fornecida na planilha, sujeita à validação. Não criar `SALE_OUT` nem qualquer outra movimentação de estoque para essas vendas.
+13. Vendas históricas canceladas deverão conter data/hora do cancelamento e motivo. Serão gravadas como canceladas e preservadas para consulta/auditoria, mas não participarão dos KPIs de vendas válidas. Não gerar retorno ou baixa de estoque para vendas históricas importadas.
+14. O comerciante deverá informar o início e o fim do período coberto pela importação de vendas históricas e declarar se o histórico está completo nesse intervalo. As datas das vendas deverão pertencer ao intervalo informado. Essa declaração será registrada no `LOTE_IMPORTACAO` e usada pelos módulos analíticos para avaliar a cobertura.
+15. A posição atual do estoque poderá ser importada como abertura somente para produtos sem histórico de movimentações. Se o produto já possuir movimentações, a importação de quantidade diferente do saldo atual será bloqueada e o comerciante deverá utilizar o módulo Estoque para registrar um ajuste. Se a quantidade importada for idêntica ao saldo atual, o registro poderá ser tratado como duplicidade/no-op, sem criar movimentação adicional.
+16. Para produto sem histórico de movimentações, uma quantidade inicial positiva deverá gerar uma movimentação `OPENING` associada ao lote e atualizar o saldo atomicamente. Quantidade inicial zero não deverá criar movimentação de valor zero; o saldo permanecerá em zero e o lote registrará o produto processado.
+17. A importação de planilha deverá apresentar prévia antes de qualquer gravação definitiva. A prévia distinguirá registros novos, duplicidades idênticas, avisos e erros impeditivos, sempre que possível com referência à linha e coluna de origem.
+18. Erros impeditivos, conflitos de chaves ou inconsistências de integridade bloquearão a confirmação do arquivo inteiro. O comerciante poderá corrigir a planilha e enviar novamente ou cancelar. Não haverá importação parcial silenciosa.
+19. Ao confirmar, o sistema deverá revalidar no backend os dados e as regras de negócio. Validação realizada apenas no navegador não será considerada suficiente. A gravação dos registros novos, movimentações de abertura quando aplicáveis e registro do lote confirmado deverá ser feita em uma única transação no PostgreSQL. Falha em qualquer etapa deverá reverter a operação inteira.
+20. Pré-visualizar ou cancelar uma importação não deverá modificar produtos, vendas, estoque ou lotes confirmados. Somente uma importação confirmada e concluída deverá gerar seu registro definitivo de lote.
+21. Cada lote confirmado deverá registrar estabelecimento, tipo de dados, nome do arquivo, versão do modelo, data/hora, situação e quantidades de novos registros, duplicidades idênticas e registros rejeitados/impeditivos conforme o contrato da tabela `LOTE_IMPORTACAO`. Também deverá registrar período e completude para vendas históricas.
+22. A reimportação de um mesmo catálogo, conjunto de vendas ou posição de estoque não poderá criar duplicidades. O comportamento deverá ser idempotente conforme as chaves estáveis e o conteúdo normalizado.
+23. Para exportar vendas manuais que ainda não possuam identificadores externos, o arquivo deverá utilizar identificadores estáveis derivados dos IDs internos da venda e de seus itens. Na reimportação pelo mesmo estabelecimento, esses identificadores deverão ser reconhecidos como registros já existentes quando o conteúdo coincidir; conteúdo divergente será conflito. Para vendas já importadas, preservar os identificadores externos originais.
+24. Exportar produtos/categorias, vendas ou posição de estoque deverá utilizar a estrutura da versão oficial correspondente. A exportação deverá incluir os códigos de referência e identificadores necessários para detectar reimportações. Não exportar segredos, dados de autenticação ou dados de outros estabelecimentos.
+25. Uma posição de estoque exportada e reimportada com o mesmo saldo será um no-op idempotente. Se o produto já possuir histórico de movimentações e o saldo informado diferir do saldo atual, bloquear a importação e orientar o uso de ajuste manual; não sobrescrever o saldo.
+26. A exportação de dados estruturados deverá preservar estados e datas necessários à reimportação. Exportações de relatórios agregados, formatadas para consulta, pertencem ao MOD-007 e não precisam ser reimportáveis.
+27. Todas as importações, exportações e consultas de lotes deverão respeitar autenticação e RLS. Um estabelecimento não poderá importar, visualizar ou exportar dados de outro.
+28. A leitura e a geração de XLSX serão realizadas por SheetJS Community Edition, mas a biblioteca não substitui a validação de schema, domínio e autorização no backend.
+
+## 13.4. Dependências e integrações
+
+**Dependências obrigatórias:**
+
+- MOD-000: autenticação, estabelecimento, contexto do comerciante e RLS.
+- MOD-001: categorias, produtos, códigos de referência e unidades de medida.
+- MOD-002: saldo atual, histórico de movimentações e operação de abertura de estoque.
+- MOD-003: vendas, itens, cancelamentos, origem e identificadores históricos.
+
+**Entidades e tabelas utilizadas:**
+
+- `Estabelecimento` — proprietário dos dados e do lote.
+- `Categoria` e `Produto` — destino da importação do catálogo.
+- `Venda` e `ItemVenda` — destino das vendas históricas.
+- `MovimentacaoEstoque` — registro de abertura do saldo inicial importado.
+- `LoteImportacao` — auditoria da importação confirmada.
+
+**Contratos disponibilizados aos módulos posteriores:**
+
+- Dados comerciais importados seguem as mesmas regras de domínio dos dados registrados manualmente, respeitando as diferenças de origem.
+- Vendas importadas ficam disponíveis para os KPIs, análises temporais e relatórios, sem alterar estoque.
+- Lotes de vendas históricas fornecem período coberto e declaração de completude para as regras de observações sem venda.
+- Dados estruturados exportados podem ser reimportados usando os identificadores estáveis e as regras de idempotência.
+
+## 13.5. Casos de uso
+
+| ID | Caso de uso | Participação neste módulo |
+|---|---|---|
+| UC-013 | Baixar modelo de planilha | Implementação dos três modelos oficiais XLSX versionados. |
+| UC-014 | Importar planilha | Implementação completa de pré-validação, prévia, confirmação/cancelamento, importação atômica e consulta do resultado do lote. |
+| UC-015 | Exportar dados ou relatório | Implementação da exportação de dados estruturados reimportáveis: catálogo, vendas e posição atual do estoque. A exportação de relatórios consolidados será concluída no MOD-007. |
+
+As descrições normativas estão na **Parte I, Seção 2.3**. Preservar os identificadores UC-013, UC-014 e UC-015.
+
+## 13.6. Diagramas
+
+Referências aos diagramas gerais da Parte I:
+
+- **Diagrama de casos de uso:** Seção 3.1 — UC-013, UC-014 e UC-015.
+- **Diagrama de classes:** Seção 3.2 — `LoteImportacao`, `Categoria`, `Produto`, `Venda`, `ItemVenda` e `MovimentacaoEstoque`.
+- **DER:** Seção 3.3 — `LOTE_IMPORTACAO`, `CATEGORIA`, `PRODUTO`, `VENDA`, `ITEM_VENDA` e `MOVIMENTACAO_ESTOQUE`.
+- **Regras de integridade:** Seção 3.4 — unicidade dos códigos, idempotência, vendas importadas sem baixa, abertura de estoque, atomicidade do lote e isolamento por estabelecimento.
+
+Não criar diagramas paralelos. Caso a inspeção do código revele atributo ou relação ausente na modelagem geral, registrar a divergência e propor atualização da Parte I antes de alterar o modelo.
+
+## 13.7. Especificação de implementação
+
+### Critérios de aceitação
+
+- [ ] O comerciante consegue baixar os três modelos oficiais XLSX e cada modelo identifica sua versão e contém instruções.
+- [ ] O sistema aceita somente XLSX que corresponda ao tipo e à versão oficiais esperados.
+- [ ] Arquivos de formato, abas, cabeçalhos ou versão incompatíveis são rejeitados com explicação compreensível.
+- [ ] A prévia apresenta novos registros, duplicidades, avisos e erros impeditivos, identificando linha/coluna sempre que possível.
+- [ ] Nenhum dado é persistido antes da confirmação do comerciante.
+- [ ] O backend revalida os dados e as regras antes da gravação.
+- [ ] O catálogo importa categorias e produtos, reutilizando categorias equivalentes e detectando conflitos de códigos de produto.
+- [ ] A importação histórica agrupa corretamente itens com o mesmo código externo de venda e exige código externo estável por item.
+- [ ] Vendas históricas concluídas e canceladas preservam origem, data, situação e dados obrigatórios de cancelamento.
+- [ ] Vendas históricas importadas não criam `SALE_OUT`, `SALE_RETURN` nem alteram o saldo atual.
+- [ ] A importação de estoque cria movimentação `OPENING` para saldo positivo somente quando não há histórico de movimentações.
+- [ ] Reimportar o mesmo conjunto de dados não cria registros duplicados nem movimentações adicionais.
+- [ ] Mesma chave com conteúdo divergente bloqueia a confirmação e apresenta conflito.
+- [ ] Um lote com erro impeditivo não grava parcialmente produtos, vendas, itens, movimentações ou lote confirmado.
+- [ ] A confirmação grava todos os novos registros e o lote de auditoria em uma única transação.
+- [ ] O sistema registra período coberto e declaração de completude dos lotes de vendas históricas.
+- [ ] Exportações estruturadas seguem os modelos oficiais e preservam códigos necessários à reimportação.
+- [ ] Reimportar exportação de vendas manuais pelo mesmo estabelecimento é reconhecido como duplicidade quando o conteúdo coincide.
+- [ ] Reimportar snapshot de estoque idêntico não altera o saldo; diferença para produto com histórico de movimentações é bloqueada e orienta ajuste manual.
+- [ ] O comerciante consegue consultar o resultado dos lotes confirmados.
+- [ ] RLS impede importar, consultar ou exportar dados de outro estabelecimento.
+- [ ] Testes cobrem versão inválida, abas ausentes, campos inválidos, categoria reutilizada, produto duplicado/conflitante, venda com múltiplos itens, venda cancelada, estoque inicial, reimportação idempotente, conflito, cancelamento da prévia e rollback transacional.
+
+### Prompt de implementação — MOD-004
+
+**1. Objetivo**
+
+Implemente exclusivamente o MOD-004 — Importação e exportação de dados, após verificar que MOD-000, MOD-001, MOD-002 e MOD-003 estão concluídos e aprovados. Implemente F-004-01 a F-004-16 e os requisitos RF-043 a RF-053 e RF-056 a RF-060. Implemente UC-013, UC-014 e a parte de dados estruturados de UC-015. A importação deverá aceitar exclusivamente modelos oficiais XLSX versionados, realizar prévia e validação, e gravar os dados confirmados atomicamente no PostgreSQL.
+
+**2. Formato de retorno**
+
+- Inspecione a implementação real dos módulos anteriores, suas migrations, constraints, RLS, entidades, tipos, serviços, repositórios e testes antes de modificar qualquer arquivo.
+- Implemente os modelos XLSX oficiais, interface de importação, validação, prévia, confirmação/cancelamento, auditoria de lotes e exportação estruturada.
+- Apresente a estrutura exata de cada modelo (abas, cabeçalhos, versão e campos), regras de normalização, chaves de idempotência e contratos de importação/exportação.
+- Entregue migrations/RPC ou mecanismos transacionais necessários, testes unitários e de integração, arquivos criados/alterados e atualização do README.
+- Demonstre importação de catálogo, venda histórica com vários itens, venda cancelada, posição inicial de estoque, reimportação idêntica, conflito de conteúdo, cancelamento e rollback.
+- Informe limitações de tamanho ou volume identificadas, sem enfraquecer a exigência de atomicidade do lote.
+
+**3. Restrições**
+
+- Não alterar a arquitetura MVC modular nem a stack aprovada.
+- Não implementar CSV, XLS antigo, ODS, PDF, planilhas arbitrárias ou integração com sistemas externos.
+- Não modificar silenciosamente produtos/vendas existentes diante de conflito.
+- Não permitir que vendas históricas gerem baixa ou retorno de estoque.
+- Não sobrescrever estoque de produto com histórico de movimentações; divergência deverá ser resolvida pelo módulo Estoque.
+- Não gravar dados antes da confirmação; não permitir importação parcial silenciosa.
+- Não confiar exclusivamente na validação do frontend nem na origem supostamente oficial do arquivo.
+- Não alterar regras transacionais de vendas e estoque dos módulos anteriores sem aprovação explícita.
+- Não criar uma segunda implementação de cálculos de KPI ou análise estatística.
+- Não exportar dados de outro estabelecimento nem segredos de autenticação.
+- Não implementar exportação de relatórios agregados; essa responsabilidade pertence ao MOD-007.
+- Não modificar módulos anteriores para acomodar uma implementação apressada. Se os contratos atuais forem insuficientes, relatar a incompatibilidade e propor a alteração antes de aplicá-la.
+
+**4. Context dump**
+
+- Produto: plataforma de análise de dados comerciais para pequenos comerciantes. Os registros de produtos, vendas e estoque alimentam dashboard e análises; a aplicação não é um ERP.
+- Arquitetura: MVC modular, complementada por Services e Repositories. View não acessa Supabase diretamente.
+- Stack: React 19.x, TypeScript strict, Vite 8.x, React Router 7.x, Node.js 26.x LTS, npm, Tailwind CSS 4.x, shadcn/ui, Apache ECharts + echarts-for-react, React Hook Form, Zod, TanStack Query, SheetJS Community Edition, simple-statistics, Supabase/PostgreSQL, Vitest, Playwright, ESLint e Prettier.
+- MOD-000 fornece autenticação, estabelecimento e RLS; MOD-001 fornece categorias e produtos; MOD-002 fornece saldos e movimentações; MOD-003 fornece vendas, itens, cancelamentos e transações de venda.
+- O módulo atual é MOD-004; dependências obrigatórias MOD-000 a MOD-003.
+- Requisitos: RF-043 a RF-053 e RF-056 a RF-060. Casos: UC-013, UC-014 e parte de UC-015. Funcionalidades: F-004-01 a F-004-16. Diagramas: Parte I, Seções 3.1 a 3.4. Decisões gerais: DP-001 a DP-012.
+- Somente `.xlsx`, com três modelos oficiais versionados: catálogo (abas `INSTRUCOES`, `CATEGORIAS`, `PRODUTOS`), vendas históricas (uma linha por item de venda) e posição atual de estoque.
+- Produtos são identificados por código de referência único no estabelecimento. Categorias equivalentes são reutilizadas por nome normalizado.
+- Vendas históricas usam código externo de venda repetido entre itens da mesma transação e código externo único por item dentro da venda. Mesma chave e mesmo conteúdo é duplicidade idêntica; mesma chave e conteúdo diferente é conflito.
+- Vendas históricas preservam situação, data/hora, origem `IMPORT`, preço e desconto; vendas canceladas exigem data e motivo. Importação histórica não altera estoque.
+- Posição atual de estoque é importada somente como abertura para produtos sem histórico de movimentação. Saldo positivo gera `OPENING`; saldo zero não gera movimento de valor zero. Para produtos com histórico, saldo idêntico é no-op; saldo diferente é bloqueado e exige ajuste pelo MOD-002.
+- A importação tem prévia, confirmação/cancelamento e revalidação confiável. Lote confirmado e registros novos são gravados atomicamente; erro impeditivo bloqueia o lote inteiro.
+- Lotes confirmados usam `LOTE_IMPORTACAO` e registram versão, tipo, contagens, período coberto e declaração de completude para vendas históricas.
+- Exportações estruturadas devem seguir os modelos e preservar identificadores estáveis. Para registros manuais sem código externo, os arquivos podem usar os UUIDs internos estáveis como códigos externos de exportação, reconhecidos pelo importador no mesmo estabelecimento.
+- Não alterar módulos anteriores sem apresentar a incompatibilidade e obter aprovação. Atualizar o README somente com o comportamento realmente implementado.
+
+---
+
+# 14. MOD-005 — Dashboard geral
+
+## 14.1. Objetivo e escopo
+
+Implementar a tela principal de análise rápida do estabelecimento. O dashboard deverá consolidar os indicadores comerciais definidos na Parte I, apresentar gráficos de evolução das vendas, rankings de produtos e alertas da situação atual do estoque. Sua função é permitir que o comerciante compreenda rapidamente como está o negócio e identifique informações que merecem investigação.
+
+O dashboard é o núcleo visual da proposta, mas não deverá concentrar ferramentas estatísticas avançadas. A exploração detalhada das distribuições, medidas descritivas e padrões temporais pertence ao MOD-006.
+
+**Incluído no escopo:**
+
+- Apresentar os oito KPIs comerciais definidos na Parte I, conforme disponibilidade dos dados.
+- Oferecer filtros temporais para os indicadores de vendas.
+- Apresentar evolução do faturamento e das vendas.
+- Apresentar ranking de produtos e desempenho por categoria quando comparáveis.
+- Apresentar alertas de estoque baixo e zerado.
+- Apresentar valor estimado do estoque e informar ausência de custos cadastrados.
+- Exibir explicações breves dos KPIs e permitir acesso às áreas de detalhamento existentes.
+- Apresentar estados de carregamento, ausência de dados, cobertura insuficiente e falha de consulta.
+
+**Fora do escopo deste módulo:**
+
+- Cadastro ou edição de produtos, vendas e movimentações de estoque.
+- Histogramas, box plots, medidas de dispersão, correlação, testes estatísticos ou análises de sazonalidade avançada (MOD-006).
+- Relatórios detalhados e exportação de relatórios consolidados (MOD-007).
+- Previsões de vendas, recomendações automáticas ou explicações geradas por IA.
+- Modificação de registros comerciais a partir dos cards ou gráficos.
+
+## 14.2. Funcionalidades
+
+| ID | Funcionalidade | Requisito(s) |
+|---|---|---|
+| F-005-01 | Apresentar o faturamento válido no período selecionado. | RF-021, RF-022 |
+| F-005-02 | Apresentar a quantidade de vendas válidas no período. | RF-021, RF-022 |
+| F-005-03 | Apresentar quantidades comercializadas segmentadas por unidade de medida. | RF-022, RF-023 |
+| F-005-04 | Calcular e apresentar o ticket médio do período. | RF-022 |
+| F-005-05 | Apresentar ranking de produtos mais vendidos, respeitando unidades comparáveis. | RF-023 |
+| F-005-06 | Apresentar desempenho por categoria quando houver dados e comparação válida. | RF-023 |
+| F-005-07 | Apresentar gráfico de evolução de faturamento e vendas ao longo do período. | RF-024 |
+| F-005-08 | Apresentar quantidade de produtos com estoque baixo e sem estoque. | RF-025 |
+| F-005-09 | Apresentar lista resumida de produtos em situação de estoque baixo ou zerado. | RF-025 |
+| F-005-10 | Apresentar valor estimado do estoque e informar produtos sem custo conhecido. | KPI-008, RF-021 |
+| F-005-11 | Filtrar os indicadores de vendas por intervalo predefinido ou personalizado. | RF-026 |
+| F-005-12 | Manter indicadores de estoque atual independentes do filtro temporal das vendas. | RF-027 |
+| F-005-13 | Apresentar explicações breves e acessíveis para os KPIs e suas fórmulas. | RF-039 |
+| F-005-14 | Atualizar dados exibidos após mudança de filtro ou alteração relevante nos registros, sem duplicar regras de cálculo. | RF-021 a RF-027 |
+
+## 14.3. Regras de negócio
+
+1. O dashboard deverá consumir dados dos módulos Produtos, Estoque e Vendas. Não deverá criar uma fonte paralela de dados comerciais nem duplicar regras de cálculo definidas na Parte I.
+2. As fórmulas normativas dos KPIs são as da Parte I, Seção 1.3.9. A implementação deverá centralizar os cálculos em serviços ou consultas agregadas reutilizáveis e testáveis.
+3. Vendas canceladas serão excluídas do faturamento, quantidade de vendas, ticket médio e ranking de vendas válidas. Vendas históricas importadas concluídas serão incluídas normalmente, respeitando a data original; vendas históricas importadas canceladas serão excluídas.
+4. O filtro temporal deverá afetar os indicadores derivados de vendas. O período padrão será os últimos 30 dias corridos, incluindo a data atual no fuso `America/Fortaleza`. O comerciante poderá escolher períodos predefinidos ou intervalo personalizado.
+5. A data inicial não poderá ser posterior à data final. Os limites de data deverão ser interpretados no fuso local do estabelecimento e convertidos corretamente para consultas sobre timestamps.
+6. O KPI-001 (faturamento) deverá utilizar o valor líquido das vendas válidas após os descontos registrados, conforme a fórmula da Parte I. Não incluir impostos, taxas de pagamento, despesas ou lucro, que estão fora do MVP.
+7. O KPI-002 contará transações válidas, não itens vendidos. Uma venda com vários itens contará como uma transação.
+8. O KPI-003 deverá apresentar quantidades por produto e unidade de medida. Não somar `un`, `kg`, `g`, `L`, `mL` e `m` como se fossem uma única unidade. Quando apresentar agrupamento, fazê-lo dentro de unidades compatíveis e identificá-las visualmente.
+9. O KPI-004 será faturamento dividido pela quantidade de vendas válidas. Se não houver vendas válidas, apresentar `—` ou estado equivalente de indisponibilidade; não dividir por zero nem exibir ticket médio igual a zero.
+10. O KPI-005 deverá apresentar produtos mais vendidos por quantidade dentro de unidades comparáveis. Se o comerciante visualizar produtos com unidades diferentes, oferecer comparação por faturamento ou frequência de transações que contêm o produto, sem comparar quantidades incompatíveis.
+11. O KPI-006 considera produtos ativos com `0 < estoque_atual <= estoque_minimo`. O KPI-007 considera produtos ativos com estoque igual a zero. Produtos inativos permanecem no histórico, mas não compõem esses alertas.
+12. O KPI-008 considera quantidade atual multiplicada pelo custo unitário atual conhecido. A interface deverá informar quantos produtos não possuem custo cadastrado e não sugerir que o valor calculado cobre todo o estoque quando houver custos ausentes.
+13. Os indicadores de estoque representam a situação atual. Não serão alterados pelo período selecionado para as vendas. O gráfico/histórico de movimentações não faz parte do dashboard geral; pertence aos módulos Estoque e Relatórios.
+14. A evolução temporal deverá usar a cobertura de dados disponível. Dias sem vendas só poderão ser apresentados como zero quando forem dias de funcionamento cobertos por declaração de completude, conforme as regras da Parte I. Ausência de registro sem cobertura não poderá ser interpretada como zero.
+15. O gráfico temporal poderá agrupar por dia, semana ou mês conforme opção do comerciante. Sem seleção explícita, a granularidade deverá preservar legibilidade e informar qual agrupamento está sendo usado.
+16. Gráficos e rankings deverão apresentar estado sem dados quando não houver observações suficientes. Não fabricar pontos, percentuais ou tendências.
+17. O dashboard poderá exibir explicações resumidas dos KPIs, com link ou acesso à explicação correspondente. A descrição detalhada das medidas estatísticas pertence ao MOD-006.
+18. Cards e gráficos serão somente de consulta. Ações de cadastro, edição, venda ou ajuste deverão direcionar aos módulos responsáveis, sem executar mutações diretamente no dashboard.
+19. O carregamento de um KPI poderá falhar independentemente de outros. A interface deverá distinguir erro de carregamento, ausência real de dados e valor igual a zero.
+20. As consultas deverão respeitar RLS e o estabelecimento autenticado. Nenhum agregado poderá incluir dados de outro estabelecimento.
+21. Dados agregados deverão ser obtidos por consultas eficientes, views ou funções no banco quando apropriado. Evitar carregar todas as linhas de vendas para o navegador apenas para calcular cards do dashboard.
+22. Os resultados exibidos deverão ser atualizáveis após operações realizadas nos módulos anteriores, usando invalidação de cache ou estratégia equivalente do TanStack Query.
+
+## 14.4. Dependências e integrações
+
+**Dependências obrigatórias:**
+
+- MOD-000: autenticação, estabelecimento, preferências regionais e RLS.
+- MOD-001: produtos, categorias, unidades, custos e estado ativo/inativo.
+- MOD-002: saldos atuais e estoque mínimo.
+- MOD-003: vendas, itens, cancelamentos, data/hora, preço, descontos e custo no momento.
+- MOD-004: vendas históricas importadas e lotes com informação de cobertura, quando esse módulo já estiver implementado. O dashboard deverá funcionar mesmo antes de existir lote histórico, usando apenas a cobertura manual disponível e sinalizando limitações.
+
+**Dados consumidos:**
+
+- `Produto`, `Categoria` e saldos atuais.
+- `Venda` concluída e não cancelada, manual ou importada.
+- `ItemVenda` para quantidades, subtotais, produto e unidade.
+- Dados de estoque e custo atual para KPIs de inventário.
+- `LoteImportacao` e configurações de funcionamento para avaliar cobertura temporal.
+
+**Integração posterior:** o MOD-006 oferece análise estatística detalhada; o MOD-007 oferece relatórios consultáveis e exportáveis. O MOD-005 poderá encaminhar o comerciante para essas áreas, mas não deverá antecipar suas implementações.
+
+## 14.5. Casos de uso
+
+| ID | Caso de uso | Participação neste módulo |
+|---|---|---|
+| UC-008 | Visualizar dashboard geral | Implementação da visão consolidada, KPIs, gráficos e alertas. |
+| UC-009 | Filtrar indicadores do dashboard | Implementação de filtros temporais e atualização dos indicadores de vendas, mantendo estoque atual independente. |
+| UC-011 | Consultar explicação de indicador ou medida | Implementação das explicações breves dos KPIs comerciais; explicações estatísticas avançadas serão complementadas pelo MOD-006. |
+
+As descrições normativas estão na **Parte I, Seção 2.3**. Preservar UC-008, UC-009 e UC-011.
+
+## 14.6. Diagramas
+
+Referências aos diagramas gerais da Parte I:
+
+- **Diagrama de casos de uso:** Seção 3.1 — UC-008, UC-009 e UC-011.
+- **Diagrama de classes:** Seção 3.2 — `Estabelecimento`, `Produto`, `Categoria`, `Venda`, `ItemVenda` e `MovimentacaoEstoque`. KPI e dados agregados são derivados, não entidades comerciais persistentes.
+- **DER:** Seção 3.3 — tabelas `ESTABELECIMENTO`, `PRODUTO`, `CATEGORIA`, `VENDA` e `ITEM_VENDA`; dados de estoque para a situação atual.
+- **Regras de integridade:** Seção 3.4 — cancelamentos, isolamento por estabelecimento, unidades, saldo e preservação histórica.
+
+O dashboard não deverá criar tabelas para armazenar manualmente valores de KPIs que possam ser derivados dos registros transacionais, salvo decisão futura fundamentada por desempenho e com estratégia de atualização consistente.
+
+## 14.7. Especificação de implementação
+
+### Critérios de aceitação
+
+- [ ] O comerciante autenticado consegue acessar a visão geral do próprio estabelecimento.
+- [ ] O dashboard apresenta os KPIs-001 a KPI-008 conforme aplicabilidade e cobertura dos dados.
+- [ ] Faturamento, quantidade de vendas e ticket médio excluem vendas canceladas.
+- [ ] Vendas históricas importadas concluídas são incluídas quando pertencem ao período; importadas canceladas são excluídas.
+- [ ] Quantidades comercializadas e ranking não misturam unidades incompatíveis.
+- [ ] O gráfico apresenta evolução de vendas/faturamento por dia, semana ou mês e identifica a granularidade utilizada.
+- [ ] Os filtros aceitam intervalos válidos e atualizam os indicadores de vendas.
+- [ ] Os indicadores atuais de estoque não mudam quando o período de vendas é alterado.
+- [ ] Produtos com estoque baixo, zerado e sem custo conhecido são identificados conforme as regras da Parte I.
+- [ ] Ticket médio é indisponível quando não há vendas válidas, evitando divisão por zero.
+- [ ] Dias sem registro não são convertidos em zero sem cobertura confirmada.
+- [ ] A interface diferencia carregamento, erro, ausência de dados e valor igual a zero.
+- [ ] Explicações dos KPIs apresentam significado e fórmula de maneira acessível.
+- [ ] Cards e gráficos não permitem alterações diretas de produtos, vendas ou estoque.
+- [ ] Após registro/cancelamento de venda ou movimentação de estoque, os dados pertinentes podem ser atualizados sem recarregar toda a aplicação.
+- [ ] Os dados consultados respeitam RLS e não contêm informações de outro estabelecimento.
+- [ ] Testes validam fórmulas, filtros, exclusão de cancelamentos, unidades incompatíveis, cobertura de dados e independência dos indicadores de estoque.
+
+### Prompt de implementação — MOD-005
+
+**1. Objetivo**
+
+Implemente exclusivamente o MOD-005 — Dashboard geral, após verificar que MOD-000, MOD-001, MOD-002 e MOD-003 estão concluídos e aprovados. Integre MOD-004 quando disponível, sem exigir sua implementação antecipada. Implemente F-005-01 a F-005-14, UC-008, UC-009 e a parte de KPIs comerciais de UC-011, respeitando RF-021 a RF-027 e RF-039. O dashboard deverá apresentar os indicadores comerciais e a situação atual do estoque sem duplicar cálculos ou regras de domínio.
+
+**2. Formato de retorno**
+
+- Inspecione as telas, rotas, serviços, repositórios, tipos e testes já existentes antes de alterar arquivos.
+- Implemente a View do dashboard, os Controllers/Services necessários, consultas agregadas, gráficos ECharts e filtros.
+- Apresente a origem de cada KPI, a fórmula efetivamente utilizada e os critérios de cobertura temporal.
+- Apresente arquivos criados/alterados, consultas ou RPCs introduzidos, testes executados e resultados.
+- Demonstre filtros de período, estado sem dados, dados incompletos, vendas canceladas, produtos com unidades diferentes, alertas de estoque e ausência de custos.
+- Informe qualquer requisito que não pôde ser atendido sem alterar contratos anteriores.
+
+**3. Restrições**
+
+- Não alterar arquitetura, stack, requisitos, fórmulas de KPI ou regras dos módulos anteriores sem aprovação explícita.
+- Não implementar cadastro, edição ou exclusão de produtos, vendas ou estoque.
+- Não implementar análise estatística detalhada, histogramas, box plots, correlação, testes de hipótese ou relatórios exportáveis.
+- Não somar quantidades de unidades incompatíveis.
+- Não aplicar filtro temporal aos indicadores de estoque atual.
+- Não incluir vendas canceladas nos KPIs de vendas válidas.
+- Não inferir zero para dias sem registro quando não houver cobertura confirmada.
+- Não calcular KPIs carregando indiscriminadamente todo o histórico de vendas no navegador.
+- Não criar tabelas de KPIs persistidos sem justificativa e aprovação.
+- Não acessar Supabase diretamente pela View.
+- Não usar dados fictícios ou valores hardcoded como se fossem dados reais. Dados de demonstração, se necessários para testes, devem ser claramente isolados.
+- Não implementar funcionalidades dos módulos 6 ou 7.
+
+**4. Context dump**
+
+- Produto: plataforma web de análise de dados comerciais para pequenos comerciantes. O dashboard é o núcleo da proposta e apresenta uma visão simples do desempenho comercial.
+- Arquitetura: MVC modular com Services e Repositories; View não acessa Supabase diretamente.
+- Stack: React 19.x, TypeScript strict, Vite 8.x, React Router 7.x, Node.js 26.x LTS, npm, Tailwind CSS 4.x, shadcn/ui, Apache ECharts + echarts-for-react, React Hook Form, Zod, TanStack Query, SheetJS CE, simple-statistics, Supabase/PostgreSQL, Vitest, Playwright, ESLint e Prettier.
+- MOD-000: usuário, estabelecimento, configuração regional e dias de funcionamento. MOD-001: produtos, categorias, unidade, preço, custo e estado. MOD-002: saldos e movimentações. MOD-003: vendas, itens, snapshots comerciais, cancelamentos. MOD-004: lotes e dados históricos importados, quando disponível.
+- O módulo atual é MOD-005; dependências obrigatórias MOD-000 a MOD-003; MOD-004 fornece cobertura e dados históricos adicionais quando disponível.
+- Requisitos: RF-021 a RF-027 e RF-039. KPIs: KPI-001 a KPI-008. Casos: UC-008, UC-009 e UC-011. Funcionalidades: F-005-01 a F-005-14. Diagramas: Parte I, Seções 3.1 a 3.4. Fórmulas normativas: Parte I, Seção 1.3.9. Decisões: DP-001 a DP-012.
+- Período padrão do dashboard: últimos 30 dias corridos, incluindo a data atual no fuso `America/Fortaleza`; permitir período predefinido ou personalizado.
+- Faturamento considera vendas concluídas e não canceladas, incluindo vendas históricas importadas. Ticket médio é indisponível sem vendas válidas. Quantidades são segmentadas por unidade. Estoque baixo e zerado consideram produtos ativos. Valor estimado do estoque usa custo atual conhecido e sinaliza custos ausentes.
+- Indicadores de estoque são atuais e não recebem o filtro temporal de vendas. Dias sem vendas só recebem zero quando a cobertura estiver confirmada.
+- Não alterar módulos anteriores. Implementar apenas dashboard e integrações de leitura, com testes e atualização documental do estado real.
+
+---
+
+# 15. MOD-006 — Análise estatística e temporal
+
+## 15.1. Objetivo e escopo
+
+Implementar o ambiente de exploração estatística dos dados comerciais. O comerciante deverá selecionar um produto, vários produtos ou todos os produtos, definir categoria, período, variável e agrupamento temporal, e então consultar medidas descritivas e visualizações que ajudem a compreender o comportamento das vendas.
+
+Este módulo é a principal diferenciação analítica da plataforma. Seu objetivo não é transformar todo conteúdo de uma disciplina de Estatística em funcionalidades, mas utilizar técnicas adequadas para responder perguntas comerciais com dados disponíveis e limitações explícitas.
+
+**Incluído no escopo do MVP:**
+
+- Filtros por um, vários ou todos os produtos, categoria e período.
+- Seleção das variáveis quantidade vendida, faturamento e preço efetivo praticado, conforme compatibilidade.
+- Agrupamento temporal diário, semanal ou mensal.
+- Medidas descritivas: média, mediana, moda, mínimo, máximo, amplitude, variância populacional, desvio padrão populacional, coeficiente de variação e quartis R-7.
+- Histogramas e box plots quando houver observações adequadas.
+- Comparação das séries de produtos sem misturar unidades incompatíveis.
+- Análise exploratória por dia da semana e por mês.
+- Explicações acessíveis sobre medidas, fórmulas, quantidade de observações e limitações.
+- Avaliação e sinalização da cobertura dos dados antes de tratar dias sem vendas como zero.
+
+**Fora do escopo do MVP:**
+
+- Assimetria e curtose, classificadas como evolução.
+- Correlações de Pearson e Spearman e testes qui-quadrado, classificados como evolução.
+- Distribuições probabilísticas binomial, Poisson, hipergeométrica, normal, exponencial e Weibull.
+- Teorema de Bayes, amostragem probabilística, estimação e intervalos de confiança.
+- Previsão automática de demanda, recomendação de compras ou modelos de aprendizado de máquina.
+- Afirmações de causalidade ou garantia de sazonalidade com base em poucos ciclos.
+
+## 15.2. Funcionalidades
+
+| ID | Funcionalidade | Requisito(s) |
+|---|---|---|
+| F-006-01 | Permitir selecionar um, vários ou todos os produtos para análise. | RF-028 |
+| F-006-02 | Permitir filtrar a seleção por categoria e intervalo de datas. | RF-029 |
+| F-006-03 | Permitir selecionar quantidade vendida, faturamento ou preço efetivo praticado, respeitando compatibilidade. | RF-030 |
+| F-006-04 | Permitir agrupar observações temporais por dia, semana ou mês. | RF-031 |
+| F-006-05 | Calcular média, mediana, moda, mínimo, máximo e amplitude. | RF-032 |
+| F-006-06 | Calcular variância populacional e desvio padrão populacional. | RF-032 |
+| F-006-07 | Calcular coeficiente de variação e quartis pelo método R-7. | RF-032 |
+| F-006-08 | Apresentar histogramas e box plots quando houver dados adequados. | RF-033 |
+| F-006-09 | Comparar séries temporais de produtos selecionados sem agregar unidades incompatíveis. | RF-028 a RF-031, RF-035 |
+| F-006-10 | Apresentar padrões observados por dia da semana e por mês, com indicação da quantidade de ciclos/observações disponíveis. | RF-035 |
+| F-006-11 | Verificar cobertura temporal e distinguir dias zero, dias sem funcionamento e dados ausentes. | RF-029, RF-031, RF-035 |
+| F-006-12 | Apresentar o número de observações (`n`) utilizado em cada resultado e sinalizar limitações. | RF-032, RF-033, RF-039 |
+| F-006-13 | Exibir explicações de medidas, fórmulas e limites de interpretação. | RF-039 |
+| F-006-14 | Atualizar as análises quando filtros ou seleções forem modificados, sem alterar os dados originais. | RF-028 a RF-039 |
+
+## 15.3. Regras de negócio
+
+1. O módulo deverá consumir vendas e itens persistidos pelos módulos anteriores. Não deverá criar ou editar vendas, produtos ou estoque.
+2. Somente vendas concluídas e não canceladas participarão das análises de vendas válidas. Vendas históricas importadas concluídas serão consideradas de acordo com a data original; vendas canceladas serão excluídas dos cálculos de demanda e faturamento.
+3. O comerciante poderá selecionar um produto, vários produtos ou todos os produtos. Produtos inativos que possuam histórico de vendas deverão permanecer disponíveis para análises históricas, identificados como inativos.
+4. Filtros de categoria e intervalo de datas deverão ser aplicados antes do cálculo. As datas serão interpretadas no fuso `America/Fortaleza` e os limites da consulta deverão incluir corretamente o intervalo selecionado.
+5. As variáveis suportadas no MVP são: (a) quantidade vendida; (b) faturamento líquido dos itens; (c) preço efetivo praticado por unidade de medida. Uma técnica só será disponibilizada se a variável selecionada for compatível com seu significado.
+6. Para quantidade vendida, a observação temporal será a soma da quantidade comercializada pelo produto no período de agrupamento. Produtos com unidades incompatíveis deverão aparecer em séries separadas. Não somar unidades diferentes.
+7. Para faturamento, a observação temporal será a soma dos subtotais dos itens de vendas válidas no período de agrupamento. Essa variável é comparável monetariamente entre produtos e categorias, mas não representa lucro.
+8. Para preço efetivo praticado, calcular por item `((quantidade × preço_unitário_praticado) − desconto_total) ÷ quantidade`. Quando houver agrupamento temporal, calcular a média ponderada pela quantidade dos itens daquele produto no período (`soma dos subtotais ÷ soma das quantidades`). Não misturar produtos com unidades diferentes em uma única série de preço. Períodos sem venda não terão preço igual a zero; não haverá observação de preço nesses períodos.
+9. Para múltiplos produtos, apresentar resultados por produto ou por grupos explicitamente comparáveis. Uma seleção de todos os produtos não autoriza a soma de quantidades de unidades incompatíveis. Faturamento total poderá ser agregado por ser uma medida monetária, desde que a composição esteja identificada.
+10. Os agrupamentos deverão seguir o calendário local: dia civil; semana de segunda-feira a domingo; mês-calendário. A interface deverá informar o agrupamento utilizado.
+11. Para quantidade e faturamento, um período sem venda só poderá ser preenchido com zero quando todas as datas de funcionamento consideradas nesse período estiverem dentro de um intervalo de cobertura confirmada. Dias em que o estabelecimento não funciona não são observações iguais a zero de venda; são dias não operacionais. Datas sem informação e sem cobertura confirmada são dados ausentes, não zero.
+12. Para vendas importadas, a cobertura depende do período e da declaração de completude registrados no lote. Para registros manuais, depende da data inicial de cobertura declarada pelo comerciante e dos dias de funcionamento com vigência correspondente. Se a cobertura não estiver confirmada, a tela deverá sinalizar a limitação e não inferir dias sem venda.
+13. Em agrupamentos semanais ou mensais, o sistema deverá evitar preencher parcialmente um intervalo com zero quando parte das datas operacionais não possuir cobertura. Deverá marcar o período como incompleto ou excluí-lo das medidas que exigem série completa, explicando o motivo.
+14. Variância e desvio padrão utilizarão a fórmula populacional para o conjunto de observações selecionado: `variância = soma((x - média)^2) / n`; `desvio padrão = raiz quadrada da variância`. Não alternar silenciosamente entre fórmulas populacionais e amostrais.
+15. Quartis utilizarão interpolação linear pelo método R-7. A interface ou explicação deverá identificar esse método quando o comerciante consultar a fórmula ou a metodologia.
+16. Coeficiente de variação será apresentado como `desvio padrão / média × 100`. Se a média for zero, ou se a razão não tiver interpretação válida, apresentar resultado indisponível com explicação, sem divisão por zero.
+17. Moda poderá ser inexistente ou múltipla. O serviço deverá preservar essa informação, não selecionar arbitrariamente um único valor quando houver mais de uma moda.
+18. Toda tabela de medidas deverá apresentar `n`, a unidade/variável, o intervalo e os filtros utilizados. Quantidades e preços deverão manter sua unidade; não apresentar resultado numérico sem contexto.
+19. Histogramas e box plots serão apresentados somente quando o conjunto de observações e a variável forem adequados. O sistema deverá aplicar critérios específicos documentados e testados; não há um mínimo universal de observações para todas as técnicas.
+20. Histogramas deverão apresentar intervalos (bins) e frequências. A escolha do número/largura dos intervalos deverá ser consistente e explicável, sem distorcer a leitura. Box plots deverão representar mediana, quartis e extremos conforme a convenção adotada; valores atípicos não devem ser automaticamente removidos.
+21. Análises por dia da semana deverão comparar observações de dias operacionais equivalentes, informando a cobertura e o número de ocorrências. Análises por mês deverão mostrar os meses do calendário no intervalo selecionado, sem afirmar sazonalidade anual apenas porque um mês teve valor elevado.
+22. A identificação de indício de sazonalidade anual exige pelo menos dois ciclos anuais completos e comparáveis; três ou mais são preferíveis. Como RF-036 está classificado como evolução, o MVP poderá mostrar padrões descritivos por mês, mas não deverá exibir uma conclusão automática de sazonalidade anual.
+23. Assimetria e curtose (RF-034), correlações (RF-037) e qui-quadrado (RF-038) não deverão ser implementados no MVP. Não criar botões inativos que sugiram que essas funções já existem; podem aparecer em documentação de evolução, claramente identificadas como indisponíveis.
+24. Não implementar as distribuições probabilísticas e métodos inferenciais fora do MVP listados na Parte I. Não selecionar uma distribuição sem avaliar se ela representa o mecanismo gerador dos dados.
+25. Nenhum resultado de correlação futuro poderá ser interpretado como causalidade. Nenhuma análise descritiva deverá ser apresentada como previsão.
+26. A biblioteca `simple-statistics` deverá ser utilizada por meio de Services próprios. As convenções, o pré-processamento, o tratamento de observações ausentes e a validação de resultados pertencem à aplicação, não à biblioteca.
+27. Cálculos não deverão ser realizados em componentes de View. Controllers coordenam filtros e requisições; Services preparam séries e calculam medidas; Repositories consultam os dados.
+28. O cálculo deverá respeitar estabelecimento, produto, categoria e RLS. Nenhuma série poderá conter dados de outro estabelecimento.
+29. Alterar filtros deverá recalcular/consultar a análise sem modificar registros comerciais. A interface deverá distinguir ausência de dados, cobertura incompleta, variável incompatível, quantidade insuficiente e erro de consulta.
+
+## 15.4. Dependências e integrações
+
+**Dependências obrigatórias:**
+
+- MOD-000: estabelecimento, fuso horário, dias de funcionamento, início da cobertura manual e RLS.
+- MOD-001: produtos, categorias, unidades de medida e estado ativo/inativo.
+- MOD-002: histórico de movimentações quando uma análise futura utilizar dados de estoque; o MVP de análise de vendas não deverá exigir movimentações para calcular vendas históricas importadas.
+- MOD-003: vendas, itens, situação, origem, datas, quantidades, preços, descontos e custos conhecidos.
+- MOD-004: lotes de vendas históricas com período coberto e declaração de completude, quando houver importação.
+
+**Entidades e tabelas utilizadas:**
+
+- `Produto`, `Categoria`, `Venda` e `ItemVenda`.
+- `Estabelecimento` e `DiaFuncionamento` para avaliar cobertura e calendário operacional.
+- `LoteImportacao` para cobertura de vendas históricas importadas.
+
+**Serviços a disponibilizar:**
+
+- Serviço de preparação das séries temporais com os filtros e a cobertura aplicáveis.
+- Serviço de cálculo de estatística descritiva, encapsulando `simple-statistics`.
+- Serviço de explicação/metadados das medidas, incluindo fórmula, unidade, `n` e limites.
+
+O MOD-007 poderá reutilizar os serviços ou resultados autorizados de análise para construir relatórios, sem duplicar fórmulas.
+
+## 15.5. Casos de uso
+
+| ID | Caso de uso | Participação neste módulo |
+|---|---|---|
+| UC-010 | Analisar dados comerciais | Implementação de filtros, séries, medidas descritivas, histogramas, box plots e análise temporal exploratória. |
+| UC-011 | Consultar explicação de indicador ou medida | Implementação das explicações estatísticas, fórmulas, unidades, `n` e limitações de interpretação. |
+
+As descrições normativas estão na **Parte I, Seção 2.3**. Preservar os identificadores UC-010 e UC-011. As explicações de KPIs comerciais exibidos no dashboard também são acessíveis pelo UC-011, conforme MOD-005.
+
+## 15.6. Diagramas
+
+Referências aos diagramas gerais da Parte I:
+
+- **Diagrama de casos de uso:** Seção 3.1 — UC-010 e UC-011.
+- **Diagrama de classes:** Seção 3.2 — `Estabelecimento`, `DiaFuncionamento`, `Produto`, `Categoria`, `Venda`, `ItemVenda` e `LoteImportacao`. Medidas e séries calculadas são objetos/resultados de serviço, não entidades comerciais persistentes.
+- **DER:** Seção 3.3 — `ESTABELECIMENTO`, `DIA_FUNCIONAMENTO`, `PRODUTO`, `CATEGORIA`, `VENDA`, `ITEM_VENDA` e `LOTE_IMPORTACAO`.
+- **Regras de integridade:** Seção 3.4 e Parte I, Seção 1.3.6 — cobertura temporal, dias sem venda, unidades, cancelamentos e origem das vendas.
+
+Não criar tabelas persistentes para médias, histogramas ou resultados derivados no MVP. Resultados deverão ser calculados a partir dos dados comerciais, a menos que uma futura decisão de desempenho justifique cache materializado com política de invalidação documentada.
+
+## 15.7. Especificação de implementação
+
+### Critérios de aceitação
+
+- [ ] O comerciante consegue selecionar um, vários ou todos os produtos e filtrar por categoria e datas.
+- [ ] O comerciante consegue escolher quantidade vendida, faturamento ou preço efetivo praticado, conforme compatibilidade da técnica.
+- [ ] O agrupamento diário, semanal e mensal respeita o calendário e o fuso `America/Fortaleza`.
+- [ ] As medidas média, mediana, moda, mínimo, máximo e amplitude são calculadas corretamente e testadas com conjuntos conhecidos.
+- [ ] Variância e desvio padrão usam fórmula populacional e são testados.
+- [ ] Quartis seguem o método R-7 e são testados com conjuntos de referência.
+- [ ] Coeficiente de variação não é calculado quando a média é zero ou a razão não faz sentido.
+- [ ] Modas múltiplas e ausência de moda única são tratadas corretamente.
+- [ ] Histogramas e box plots aparecem apenas quando aplicáveis e apresentam unidades e escalas compreensíveis.
+- [ ] Quantidades de produtos com unidades diferentes nunca são somadas como uma única quantidade.
+- [ ] Faturamento pode ser agregado monetariamente, enquanto preço efetivo permanece segmentado por produto/unidade compatível.
+- [ ] Preço efetivo considera descontos e usa a fórmula definida para observações por período.
+- [ ] Períodos sem venda só recebem zero quando a cobertura estiver confirmada; dias não operacionais e dados ausentes são tratados separadamente.
+- [ ] Resultados apresentam `n`, período, variável, unidade, agrupamento e filtros utilizados.
+- [ ] Padrões por dia da semana/mês são apresentados descritivamente, sem alegar sazonalidade anual comprovada.
+- [ ] Pearson, Spearman, qui-quadrado, assimetria, curtose e modelos probabilísticos não são oferecidos como funcionalidades implementadas no MVP.
+- [ ] A interface explica limitações de dados e resultados sem sugerir causalidade ou previsão.
+- [ ] Cálculos ficam em Services testáveis; a View não acessa banco nem executa fórmulas de domínio.
+- [ ] RLS impede misturar dados de estabelecimentos diferentes.
+- [ ] Testes cobrem filtros, unidades, cancelamentos, cobertura incompleta, dias zero, agregação diária/semanal/mensal, medidas, quartis, variância, moda e casos de dados insuficientes.
+
+### Prompt de implementação — MOD-006
+
+**1. Objetivo**
+
+Implemente exclusivamente o MOD-006 — Análise estatística e temporal, após verificar que MOD-000 a MOD-004 estão concluídos e aprovados. Implemente F-006-01 a F-006-14, UC-010 e UC-011 e os requisitos RF-028 a RF-033, RF-035 e RF-039. O ambiente deverá permitir explorar vendas por produto, categoria, variável e período, apresentando estatística descritiva e visualizações adequadas. Não implemente as técnicas classificadas como evolução ou fora do MVP.
+
+**2. Formato de retorno**
+
+- Inspecione o modelo de dados, a origem das vendas, os serviços de cobertura, os contratos de produto/unidade e os testes existentes.
+- Implemente filtros, preparação das séries, Controllers, Services estatísticos, Repositories/consultas, Views e visualizações ECharts.
+- Documente as fórmulas e convenções efetivamente usadas, incluindo variância populacional, R-7, coeficiente de variação, preço efetivo e preenchimento de zeros.
+- Apresente arquivos criados/alterados, cálculos implementados, testes e exemplos de validação com conjuntos conhecidos.
+- Demonstre análises de um produto, vários produtos, todos os produtos, unidades incompatíveis, dados incompletos, períodos sem venda, dia não operacional e histórico importado.
+- Informe qualquer limitação ou pressuposto que não possa ser verificado a partir dos dados.
+
+**3. Restrições**
+
+- Não alterar a arquitetura, a stack, as fórmulas aprovadas ou os módulos anteriores sem justificativa e aprovação explícita.
+- Não implementar assimetria, curtose, Pearson, Spearman, qui-quadrado, distribuições probabilísticas, Bayes, amostragem, inferência, previsão ou recomendações no MVP.
+- Não interpretar ausência de registro como venda zero sem cobertura confirmada.
+- Não incluir vendas canceladas nas análises de demanda/faturamento válidos.
+- Não misturar unidades incompatíveis nem combinar preços de unidades diferentes.
+- Não afirmar sazonalidade anual com base em um pico ou em histórico insuficiente.
+- Não afirmar causalidade a partir de relações descritivas.
+- Não calcular estatística dentro da View nem duplicar fórmulas em componentes.
+- Não persistir medidas derivadas como entidades comerciais nem criar tabelas de resultados calculados sem aprovação.
+- Não usar dados simulados como resultados reais.
+- Não implementar relatórios exportáveis; essa responsabilidade pertence ao MOD-007.
+
+**4. Context dump**
+
+- Produto: plataforma web de análise de dados comerciais. Este módulo é o ambiente de exploração estatística dos registros de vendas e produtos.
+- Arquitetura: MVC modular com Services e Repositories. Cálculos e preparação de séries ficam nos Services; View apenas apresenta resultados.
+- Stack: React 19.x, TypeScript strict, Vite 8.x, React Router 7.x, Node.js 26.x LTS, npm, Tailwind CSS 4.x, shadcn/ui, Apache ECharts + echarts-for-react, React Hook Form, Zod, TanStack Query, SheetJS CE, simple-statistics, Supabase/PostgreSQL, Vitest, Playwright, ESLint e Prettier.
+- MOD-000 fornece estabelecimento, fuso, dias de funcionamento e data de cobertura manual. MOD-001 fornece produtos, categorias e unidades. MOD-002 fornece movimentações. MOD-003 fornece vendas e itens. MOD-004 fornece histórico importado e cobertura declarada.
+- O módulo atual é MOD-006; dependências obrigatórias MOD-000 a MOD-004.
+- Requisitos: RF-028 a RF-033, RF-035 e RF-039. Casos: UC-010 e UC-011. Funcionalidades: F-006-01 a F-006-14. Diagramas: Parte I, Seções 3.1 a 3.4. Convenções: Parte I, Seção 1.3.6 e DP-006/DP-008.
+- Variáveis: quantidade vendida, faturamento líquido e preço efetivo praticado. Quantidade e faturamento são agregados por período; preço efetivo por item é `((quantidade × preço_unitário) − desconto_total) / quantidade` e, por período/produto, é ponderado pela quantidade (`soma dos subtotais / soma das quantidades`).
+- Agrupamento: dia, semana de segunda a domingo e mês-calendário no fuso local. Produtos com unidades incompatíveis são séries separadas. Não somar unidades diferentes.
+- Variância/desvio padrão populacionais; quartis R-7; coeficiente de variação `DP/média × 100` quando válido; moda pode ser múltipla ou inexistente; sempre informar `n`.
+- Dias sem vendas só são zero se o dia for de funcionamento e estiver coberto por declaração válida. Dias não operacionais não são zeros; ausência sem cobertura é dado ausente. Lotes históricos fornecem período e declaração de completude.
+- MVP inclui estatística descritiva, histogramas, box plots e padrões descritivos por dia da semana/mês. Assimetria, curtose, Pearson, Spearman, qui-quadrado, distribuições probabilísticas e inferência são evolução ou fora do escopo.
+- Sazonalidade anual só poderá ser sinalizada como indício com pelo menos dois ciclos anuais completos e comparáveis; o MVP não deverá afirmar sazonalidade comprovada.
+- Não alterar os módulos anteriores. Testar fórmulas com dados de referência, cobertura, filtros, unidades e cancelamentos. Atualizar o README com o estado real da implementação.
+
+---
+
+# 16. MOD-007 — Relatórios
+
+## 16.1. Objetivo e escopo
+
+Implementar a área de consulta e exportação de relatórios consolidados. Diferentemente do dashboard, que apresenta uma visão rápida, os relatórios deverão oferecer tabelas detalhadas e filtros para que o comerciante investigue vendas, desempenho de produtos/categorias, posição do estoque e movimentações registradas.
+
+O módulo deverá permitir exportar os relatórios em XLSX para consulta externa. Esses arquivos serão relatórios formatados e agregados, portanto não precisam ser reimportáveis. A exportação estruturada de dados que precisa preservar compatibilidade com os modelos oficiais permanece responsabilidade do MOD-004.
+
+**Incluído no escopo:**
+
+- Relatório de vendas por período, com valores e quantidade de transações.
+- Relatório de desempenho por produto e categoria.
+- Relatório de posição atual do estoque.
+- Relatório de movimentações de estoque por período, produto e tipo.
+- Filtros pertinentes por período, produto e categoria.
+- Consulta de vendas canceladas em contexto detalhado/auditável, sem incluí-las nos totais de vendas válidas.
+- Exportação dos relatórios em XLSX, com identificação dos filtros e período utilizados.
+
+**Fora do escopo deste módulo:**
+
+- Cadastro ou alteração de produtos, vendas ou estoque.
+- Exportação de dados estruturados reimportáveis (MOD-004).
+- Emissão de PDF, CSV ou documentos fiscais.
+- Fluxo de caixa, contas a pagar/receber, despesas, impostos, taxas ou lucro líquido.
+- Previsões, recomendações ou modelos estatísticos que não façam parte do escopo aprovado.
+- Criação de um mecanismo de relatório genérico configurável pelo usuário; o MVP terá tipos de relatório definidos.
+
+## 16.2. Funcionalidades
+
+| ID | Funcionalidade | Requisito(s) |
+|---|---|---|
+| F-007-01 | Consultar relatório consolidado de vendas por período. | RF-040, RF-041 |
+| F-007-02 | Consultar vendas por produto e categoria, com quantidades segmentadas por unidade. | RF-040, RF-041 |
+| F-007-03 | Consultar desempenho de produtos, com quantidade vendida e faturamento. | RF-040, RF-041 |
+| F-007-04 | Consultar posição atual do estoque, estoque mínimo, situação e valor estimado quando o custo for conhecido. | RF-040 |
+| F-007-05 | Consultar histórico de movimentações de estoque por período, produto e tipo. | RF-040, RF-041 |
+| F-007-06 | Aplicar filtros compatíveis com cada relatório, incluindo período, produto e categoria. | RF-041 |
+| F-007-07 | Distinguir vendas concluídas e canceladas nos relatórios detalhados, excluindo canceladas dos totais válidos. | RF-040, RF-054 |
+| F-007-08 | Exportar relatório consolidado em XLSX para consulta. | RF-042 |
+| F-007-09 | Incluir no arquivo exportado período, filtros, data/hora de geração e identificação do tipo de relatório. | RF-042 |
+| F-007-10 | Apresentar estados de carregamento, resultado vazio, erro e paginação quando necessária. | RF-040, RF-041 |
+
+## 16.3. Regras de negócio
+
+1. Os relatórios são somente de consulta. Nenhuma função deste módulo poderá cadastrar, editar, cancelar ou excluir produtos, vendas ou movimentações.
+2. Os relatórios deverão utilizar dados persistidos pelos módulos anteriores e reutilizar serviços, consultas agregadas e fórmulas normativas. Não duplicar regras financeiras, fórmulas de KPI ou cálculos estatísticos.
+3. O relatório de vendas deverá apresentar transações válidas por período, incluindo faturamento, quantidade de vendas e ticket médio quando aplicável. Cancelamentos deverão ser excluídos dos totais válidos.
+4. Quando o comerciante solicitar detalhamento que inclua cancelamentos, o relatório poderá listar as vendas canceladas em seção/coluna própria, com situação, data e motivo. Elas não deverão ser somadas ao faturamento válido, quantidade de vendas válidas ou ticket médio.
+5. O relatório de desempenho por produto/categoria deverá apresentar quantidades por produto e unidade de medida. Não somar unidades incompatíveis. Faturamento pode ser agregado monetariamente, respeitando descontos e exclusão de cancelamentos.
+6. Produtos inativos que possuam histórico deverão continuar aparecendo em relatórios históricos, identificados como inativos. Eles não deverão ser omitidos apenas por não estarem disponíveis para novas vendas.
+7. O relatório de posição de estoque representa o saldo atual e não deverá ser alterado por filtro temporal de vendas. Deverá apresentar quantidade atual, unidade, estoque mínimo, situação e custo conhecido quando disponível.
+8. O valor estimado do estoque utilizará a fórmula definida para KPI-008. Se houver produtos sem custo, o relatório deverá identificá-los e sinalizar que a valorização é parcial.
+9. O relatório de movimentações deverá filtrar a data/hora das movimentações, produto e tipo. Deverá preservar quantidade com sinal e origem da movimentação, permitindo distinguir entradas, ajustes, perdas, saídas por venda, retornos e aberturas.
+10. A movimentação `SALE_OUT` gerada por venda e `SALE_RETURN` gerada por cancelamento deverão ser identificáveis e coerentes com o histórico da venda. Movimentações de origem importada não deverão ser confundidas com baixas de estoque.
+11. Filtros de período deverão respeitar o fuso `America/Fortaleza` e limites inclusivos do calendário selecionado. Para filtros de estoque atual, a data não altera o saldo presente; filtros temporais aplicam-se ao histórico de movimentações.
+12. Relatórios vazios deverão apresentar estado sem resultados, não valores fictícios. Falhas de consulta deverão ser diferenciadas de ausência de registros.
+13. Relatórios com grandes volumes de linhas deverão utilizar paginação ou carregamento incremental. A exportação deverá respeitar limites operacionais seguros, sem congelar a interface.
+14. O arquivo exportado será `.xlsx` e conterá valores estáticos, sem macros ou fórmulas externas. Quando pertinente, poderá conter abas de resumo e detalhamento.
+15. A exportação deverá incluir nome do relatório, data/hora de geração, período e filtros aplicados. Valores monetários deverão ser identificados em BRL e quantidades deverão apresentar suas unidades.
+16. Relatórios consolidados são destinados à consulta e não precisam corresponder aos modelos oficiais de importação. Não apresentar esses arquivos como reimportáveis. Dados estruturados reimportáveis devem ser exportados pelo MOD-004.
+17. As exportações deverão conter somente dados do estabelecimento autenticado, respeitando RLS. Não incluir credenciais, tokens ou informações de outros comerciantes.
+18. O relatório não deverá inferir lucro, margem líquida, fluxo de caixa ou rentabilidade quando os dados de despesas, taxas e impostos necessários não fizerem parte do sistema.
+19. Quando o relatório exibir indicadores estatísticos oriundos do MOD-006, deverá reutilizar as medidas e convenções implementadas naquele módulo e manter visível a metodologia. O MVP poderá limitar os relatórios aos dados comerciais e de estoque se a integração estatística não estiver concluída.
+20. A geração de relatórios não poderá alterar a situação de vendas, saldos de estoque ou qualquer registro comercial.
+
+## 16.4. Dependências e integrações
+
+**Dependências obrigatórias:**
+
+- MOD-000: autenticação, estabelecimento e RLS.
+- MOD-001: produtos, categorias, unidades e custos.
+- MOD-002: saldos e histórico de movimentações.
+- MOD-003: vendas, itens, cancelamentos, preços, descontos e origem.
+- MOD-004: origem e histórico importado, quando aplicável; o relatório deverá identificar dados importados quando isso for relevante.
+- MOD-005: fórmulas e apresentação dos KPIs gerais poderão ser reutilizadas por serviços compartilhados, sem depender de componentes visuais do dashboard.
+- MOD-006: medidas estatísticas poderão ser reutilizadas quando houver relatório que as apresente; não duplicar cálculos.
+
+**Entidades e dados utilizados:**
+
+- `Estabelecimento`, `Categoria`, `Produto`, `Venda`, `ItemVenda`, `MovimentacaoEstoque` e `LoteImportacao`.
+- Serviços de KPI definidos para o dashboard.
+- Serviços estatísticos definidos para o módulo Análise.
+
+**Integração:** MOD-007 complementa UC-006 (histórico de vendas) com visões consolidadas e exportáveis, sem substituir a consulta transacional. A exportação de dados estruturados de UC-015 continua no MOD-004; este módulo implementa a exportação de relatórios consolidados.
+
+## 16.5. Casos de uso
+
+| ID | Caso de uso | Participação neste módulo |
+|---|---|---|
+| UC-012 | Consultar relatórios | Implementação completa dos relatórios de vendas, produtos/categorias, estoque e movimentações. |
+| UC-015 | Exportar dados ou relatório | Implementação da exportação XLSX de relatórios consolidados e filtrados. A exportação estruturada reimportável foi implementada no MOD-004. |
+
+As descrições normativas estão na **Parte I, Seção 2.3**. Preservar UC-012 e UC-015.
+
+## 16.6. Diagramas
+
+Referências aos diagramas gerais da Parte I:
+
+- **Diagrama de casos de uso:** Seção 3.1 — UC-012 e UC-015.
+- **Diagrama de classes:** Seção 3.2 — `Produto`, `Categoria`, `Venda`, `ItemVenda`, `MovimentacaoEstoque` e `LoteImportacao`. Relatórios são consultas/projeções e não exigem entidade comercial persistente no MVP.
+- **DER:** Seção 3.3 — `PRODUTO`, `CATEGORIA`, `VENDA`, `ITEM_VENDA`, `MOVIMENTACAO_ESTOQUE` e `LOTE_IMPORTACAO`.
+- **Regras de integridade:** Seção 3.4 — cancelamentos, unidades, estoque, origem das vendas, cobertura histórica e isolamento por estabelecimento.
+
+Não criar entidades persistentes de relatório ou snapshots sem necessidade aprovada. A especificação dos relatórios poderá exigir views ou funções SQL de consulta, sem alterar o modelo conceitual comercial.
+
+## 16.7. Especificação de implementação
+
+### Critérios de aceitação
+
+- [ ] O comerciante consegue consultar relatório consolidado de vendas por período.
+- [ ] O comerciante consegue consultar desempenho por produto e categoria.
+- [ ] Quantidades são apresentadas por unidade compatível e não são somadas indevidamente.
+- [ ] O relatório de estoque apresenta saldo atual, unidade, estoque mínimo e situação.
+- [ ] O relatório de movimentações apresenta data, produto, tipo, quantidade com sinal e origem.
+- [ ] Filtros por período, produto e categoria funcionam apenas onde são pertinentes.
+- [ ] Filtros temporais não alteram a posição atual do estoque.
+- [ ] Vendas canceladas são identificadas e excluídas dos totais financeiros e quantitativos válidos.
+- [ ] Produtos inativos permanecem consultáveis em relatórios históricos.
+- [ ] Valor estimado do estoque sinaliza produtos sem custo conhecido.
+- [ ] O comerciante consegue exportar relatórios filtrados em XLSX.
+- [ ] Arquivos exportados identificam relatório, filtros, período, data/hora de geração, BRL e unidades aplicáveis.
+- [ ] Relatórios exportados contêm valores estáticos e não são apresentados como modelos reimportáveis.
+- [ ] Exportação de dados estruturados permanece no MOD-004.
+- [ ] Resultados vazios e erros de consulta são distinguidos corretamente.
+- [ ] Consultas extensas utilizam paginação ou carregamento incremental; exportações respeitam limites operacionais.
+- [ ] RLS impede acesso a dados de outros estabelecimentos.
+- [ ] Consultar ou exportar relatórios não altera dados comerciais.
+- [ ] Testes cobrem filtros, valores, cancelamentos, unidades, estoque atual, movimentações, exportação XLSX e isolamento de dados.
+
+### Prompt de implementação — MOD-007
+
+**1. Objetivo**
+
+Implemente exclusivamente o MOD-007 — Relatórios, após verificar que MOD-000 a MOD-006 estão concluídos e aprovados ou que os contratos de leitura necessários estão disponíveis. Implemente F-007-01 a F-007-10, UC-012 e a parte de relatórios de UC-015, respeitando RF-040 a RF-042. O comerciante deverá consultar relatórios de vendas, desempenho de produtos/categorias, posição do estoque e movimentações, aplicando filtros e exportando relatórios consolidados em XLSX.
+
+**2. Formato de retorno**
+
+- Inspecione os módulos existentes, serviços de KPI e estatística, queries, repositórios, políticas RLS e testes antes de alterar arquivos.
+- Implemente Controllers, Services, Repositories, Views, tabelas, filtros, paginação e geração de XLSX necessários.
+- Apresente a definição de cada relatório, suas colunas, filtros permitidos, regras de cálculo, abas exportadas e metadados incluídos no arquivo.
+- Apresente arquivos criados/alterados, consultas/views/RPCs, testes e resultados.
+- Demonstre relatórios com vendas válidas e canceladas, produtos de unidades diferentes, estoque atual, movimentações, dados importados e ausência de resultados.
+
+**3. Restrições**
+
+- Não alterar arquitetura, stack, fórmulas de KPI ou convenções estatísticas sem aprovação explícita.
+- Não implementar edição, cadastro, cancelamento ou exclusão de dados comerciais.
+- Não implementar PDF, CSV, emissão fiscal, fluxo de caixa, lucro líquido ou indicadores sem dados adequados.
+- Não misturar unidades de medida incompatíveis.
+- Não incluir vendas canceladas nos totais de vendas válidas.
+- Não aplicar filtro temporal à posição atual do estoque; ele só poderá filtrar movimentações históricas.
+- Não duplicar cálculos de KPI ou estatística já existentes; reutilizar serviços/consultas normativas.
+- Não apresentar relatórios agregados como modelos reimportáveis. Exportação de dados estruturados pertence ao MOD-004.
+- Não carregar todo o histórico no navegador sem necessidade; usar paginação/agregações adequadas.
+- Não acessar Supabase diretamente pela View.
+- Não acessar dados de outro estabelecimento nem contornar RLS.
+- Não modificar módulos anteriores sem relatar incompatibilidade e obter aprovação.
+
+**4. Context dump**
+
+- Produto: plataforma web de análise de dados comerciais para pequenos comerciantes. Relatórios oferecem consultas detalhadas e exportáveis complementares ao dashboard e à análise estatística.
+- Arquitetura: MVC modular com Services e Repositories; View não acessa Supabase diretamente.
+- Stack: React 19.x, TypeScript strict, Vite 8.x, React Router 7.x, Node.js 26.x LTS, npm, Tailwind CSS 4.x, shadcn/ui, Apache ECharts + echarts-for-react, React Hook Form, Zod, TanStack Query, SheetJS CE, simple-statistics, Supabase/PostgreSQL, Vitest, Playwright, ESLint e Prettier.
+- MOD-000 fornece estabelecimento e RLS; MOD-001 produtos/categorias; MOD-002 estoque e movimentações; MOD-003 vendas e cancelamentos; MOD-004 importações e exportação estruturada; MOD-005 KPIs gerais; MOD-006 análises estatísticas.
+- O módulo atual é MOD-007; dependências funcionais MOD-000 a MOD-006, conforme consultas e contratos efetivamente utilizados.
+- Requisitos: RF-040, RF-041 e RF-042. Casos: UC-012 e parte de UC-015. Funcionalidades: F-007-01 a F-007-10. Diagramas: Parte I, Seções 3.1 a 3.4. KPIs: Parte I, Seção 1.3.9. Decisões: DP-001 a DP-012.
+- Relatórios do MVP: vendas por período; desempenho por produto/categoria; posição atual de estoque; histórico de movimentações. Todos são somente de consulta.
+- Vendas concluídas e não canceladas compõem valores e totais válidos. Vendas canceladas podem aparecer em detalhamento/auditoria, separadas e excluídas dos totais.
+- Quantidades permanecem segmentadas por unidade. Valor estimado do estoque considera custo conhecido e sinaliza ausência de custo. Posição atual não muda com filtro temporal; histórico de movimentações pode ser filtrado.
+- Exportar relatórios em XLSX com filtros, período, data/hora, moeda e unidades identificados. Arquivos de relatórios são estáticos e não reimportáveis. Exportação estruturada reimportável pertence ao MOD-004.
+- Não calcular lucro, margem líquida ou fluxo de caixa. Não duplicar fórmulas ou cálculos dos módulos anteriores. Atualizar README com o estado real e testar filtros, exportação, cancelamentos, unidades e RLS.
+
+---
+
+# 17. Controle de conclusão dos módulos 0 a 7
 
 Preencher esta tabela somente após revisão e validação das implementações. Não marcar um módulo como concluído apenas porque o Google AI Studio informou que terminou.
 
@@ -1840,5 +2596,9 @@ Preencher esta tabela somente após revisão e validação das implementações.
 | MOD-001 — Produtos e categorias | Pendente | Pendente | Pendente | Pendente | Bloqueado por MOD-000 |
 | MOD-002 — Estoque | Pendente | Pendente | Pendente | Pendente | Bloqueado por MOD-000 e MOD-001 |
 | MOD-003 — Vendas | Pendente | Pendente | Pendente | Pendente | Bloqueado por MOD-000, MOD-001 e MOD-002 |
+| MOD-004 — Importação e exportação | Pendente | Pendente | Pendente | Pendente | Bloqueado por MOD-000 a MOD-003 |
+| MOD-005 — Dashboard geral | Pendente | Pendente | Pendente | Pendente | Bloqueado por MOD-000 a MOD-003; MOD-004 complementa cobertura histórica |
+| MOD-006 — Análise estatística e temporal | Pendente | Pendente | Pendente | Pendente | Bloqueado por MOD-000 a MOD-004 |
+| MOD-007 — Relatórios | Pendente | Pendente | Pendente | Pendente | Bloqueado por MOD-000 a MOD-006 |
 
 **Regra de atualização:** após cada implementação, registrar o que foi realmente concluído, os testes executados e os defeitos conhecidos. Se uma especificação precisar mudar, atualizar primeiro a decisão e os requisitos/documentos relacionados; não aceitar divergência silenciosa entre README, código, diagramas e banco.
