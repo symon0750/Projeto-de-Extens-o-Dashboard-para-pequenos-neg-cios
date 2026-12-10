@@ -11,6 +11,8 @@ import { SignupPage } from '@/modules/auth/view/SignupPage';
 import { EstablishmentOverviewPage } from '@/modules/establishment/view/EstablishmentOverviewPage';
 import { EstablishmentSettingsPage } from '@/modules/establishment/view/EstablishmentSettingsPage';
 import { OnboardingPage } from '@/modules/establishment/view/OnboardingPage';
+import { CategoriesPage } from '@/modules/products/view/CategoriesPage';
+import { ProductsPage } from '@/modules/products/view/ProductsPage';
 import { AppShellLayout } from '@/shared/layouts/AppShellLayout';
 import { AuthLayout } from '@/shared/layouts/AuthLayout';
 
@@ -38,6 +40,8 @@ export function AppRouter() {
       <Route element={<EstablishmentReadyRoute />}>
         <Route element={<AppShellLayout />}>
           <Route path="/inicio" element={<EstablishmentOverviewPage />} />
+          <Route path="/produtos" element={<ProductsPage />} />
+          <Route path="/categorias" element={<CategoriesPage />} />
           <Route path="/configuracoes" element={<EstablishmentSettingsPage />} />
         </Route>
       </Route>

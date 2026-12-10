@@ -21,6 +21,8 @@ import type {
   SalvarFuncionamentoPayload,
 } from '@/modules/establishment/service/establishment.repository';
 import { EstablishmentService } from '@/modules/establishment/service/establishment.service';
+import type { IProductRepository } from '@/modules/products/service/product.repository';
+import { ProductService } from '@/modules/products/service/product.service';
 
 class InMemoryHarness {
   public currentUser: AuthUser | null = null;
@@ -143,10 +145,37 @@ class InMemoryHarness {
   }
 }
 
+function createEmptyProductRepository(): IProductRepository {
+  return {
+    listarCategorias: async () => [],
+    criarCategoria: async () => {
+      throw new Error('Not used');
+    },
+    atualizarCategoria: async () => {
+      throw new Error('Not used');
+    },
+    alterarStatusCategoria: async () => {
+      throw new Error('Not used');
+    },
+    listarProdutos: async () => [],
+    obterProdutoPorId: async () => null,
+    criarProdutoComAbertura: async () => {
+      throw new Error('Not used');
+    },
+    atualizarProduto: async () => {
+      throw new Error('Not used');
+    },
+    alterarStatusProduto: async () => {
+      throw new Error('Not used');
+    },
+  };
+}
+
 function renderWithRouter(harness: InMemoryHarness, initialPath: string) {
   const services = {
     authService: new AuthService(harness.createAuthRepository()),
     establishmentService: new EstablishmentService(harness.createEstablishmentRepository()),
+    productService: new ProductService(createEmptyProductRepository()),
   };
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },

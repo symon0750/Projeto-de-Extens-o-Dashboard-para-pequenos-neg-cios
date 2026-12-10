@@ -7,3 +7,10 @@ export type {
   VigenciaFuncionamentoResumo,
 } from '@/modules/establishment/model/establishment.types';
 export { DIAS_SEMANA } from '@/modules/establishment/model/establishment.types';
+export type {
+  Categoria,
+  Produto,
+  UnidadeMedida,
+  ValidacaoProdutoOperacao,
+} from '@/modules/products/model/product.types';
+export { UNIDADES_MEDIDA } from '@/modules/products/model/product.types';

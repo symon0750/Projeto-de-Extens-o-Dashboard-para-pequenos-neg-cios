@@ -1,4 +1,4 @@
-import { BarChart3, Building2, Home, LogOut, Menu, Settings, X } from 'lucide-react';
+import { BarChart3, Building2, Home, LogOut, Menu, Package, Settings, Tags, X } from 'lucide-react';
 import { useState } from 'react';
 import { NavLink, Outlet } from 'react-router';
 import { useAuthController } from '@/modules/auth/controller/useAuthController';
@@ -8,6 +8,8 @@ import { cn } from '@/shared/utils/cn';
 
 const NAV_ITEMS = [
   { to: '/inicio', label: 'Visão geral', icon: Home },
+  { to: '/produtos', label: 'Produtos', icon: Package },
+  { to: '/categorias', label: 'Categorias', icon: Tags },
   { to: '/configuracoes', label: 'Configurações', icon: Settings },
 ] as const;
 

@@ -1443,21 +1443,27 @@ Qualquer mudança no modelo de atributos, cardinalidade, unicidade ou unidade de
 
 ### Critérios de aceitação
 
-- [ ] O comerciante autenticado consegue criar, consultar, pesquisar, editar e desativar categorias.
-- [ ] Não é possível cadastrar categorias duplicadas por diferenças triviais de caixa ou espaços no mesmo estabelecimento.
-- [ ] Categoria associada a produtos não é apagada fisicamente; desativá-la preserva os produtos vinculados.
-- [ ] O comerciante consegue cadastrar, consultar, pesquisar, filtrar, editar e desativar produtos.
-- [ ] O código de referência é gerado automaticamente, permanece estável e é único no estabelecimento.
-- [ ] O formulário valida nome, categoria, unidade, preço, custo opcional, estoque mínimo e quantidade inicial.
-- [ ] Valores e quantidades respeitam as regras de precisão e unidade da Parte I.
-- [ ] Um produto criado com quantidade inicial zero possui saldo zero e nenhuma movimentação artificial positiva.
-- [ ] Um produto criado com quantidade inicial positiva gera uma movimentação de abertura e atualiza o saldo na mesma operação atômica.
-- [ ] Falha na criação ou na movimentação de abertura reverte a operação inteira.
-- [ ] Editar preço ou custo atual não modifica itens de vendas anteriores.
-- [ ] Produto com histórico não pode ser excluído fisicamente pela interface; pode ser desativado.
-- [ ] Produto inativo não é oferecido para novas vendas, mas permanece em consultas históricas.
-- [ ] Um usuário não consegue consultar nem alterar categorias ou produtos de outro estabelecimento.
-- [ ] Testes unitários, de integração e verificações de build/lint cobrem as regras principais.
+- [x] O comerciante autenticado consegue criar, consultar, pesquisar, editar e desativar categorias.
+- [x] Não é possível cadastrar categorias duplicadas por diferenças triviais de caixa ou espaços no mesmo estabelecimento.
+- [x] Categoria associada a produtos não é apagada fisicamente; desativá-la preserva os produtos vinculados.
+- [x] O comerciante consegue cadastrar, consultar, pesquisar, filtrar, editar e desativar produtos.
+- [x] O código de referência é gerado automaticamente, permanece estável e é único no estabelecimento.
+- [x] O formulário valida nome, categoria, unidade, preço, custo opcional, estoque mínimo e quantidade inicial.
+- [x] Valores e quantidades respeitam as regras de precisão e unidade da Parte I.
+- [x] Um produto criado com quantidade inicial zero possui saldo zero e nenhuma movimentação artificial positiva.
+- [x] Um produto criado com quantidade inicial positiva gera uma movimentação de abertura e atualiza o saldo na mesma operação atômica.
+- [x] Falha na criação ou na movimentação de abertura reverte a operação inteira.
+- [x] Editar preço ou custo atual não modifica itens de vendas anteriores.
+- [x] Produto com histórico não pode ser excluído fisicamente pela interface; pode ser desativado.
+- [x] Produto inativo não é oferecido para novas vendas, mas permanece em consultas históricas.
+- [x] Um usuário não consegue consultar nem alterar categorias ou produtos de outro estabelecimento.
+- [x] Testes unitários, de integração e verificações de build/lint cobrem as regras principais.
+
+### Estado real da implementação — MOD-001
+
+- **Migration versionada:** `supabase/migrations/202612100002_mod001_produtos_categorias.sql` (`public.categoria`, `public.produto`, `public.produto_sequencia_codigo`, contrato mínimo `public.movimentacao_estoque`, triggers de normalização/integridade/proteção de saldo e unidade, políticas RLS por `estabelecimento_id = public.meu_estabelecimento_id()`, e funções transacionais `criar_produto_com_abertura`, `listar_categorias_catalogo` e `listar_produtos_catalogo`).
+- **Camadas do módulo (`src/modules/products/`):** `model/product.types.ts`, `service/product.repository.ts`, `service/product.service.ts`, `controller/useCategoriesController.ts`, `controller/useProductsController.ts`, `view/CategoriesPage.tsx` (`/categorias`) e `view/ProductsPage.tsx` (`/produtos`), além de `src/infrastructure/repositories/supabase-product.repository.ts`.
+- **Testes automatizados:** testes reais PostgreSQL/PGlite (`supabase/tests/rls_mod001.test.ts`), testes unitários de domínio/serviço (`src/modules/products/model/product.types.test.ts`, `src/modules/products/service/product.service.test.ts`) e testes integrados de interface (`src/app/routes/products-categories-flow.test.tsx`).
 
 ### Prompt de implementação — MOD-001
 
